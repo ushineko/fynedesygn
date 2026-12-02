@@ -149,6 +149,31 @@ func ReportRoomScript(t Target, service, path, iface, method string) string {
 }
 
 /*
+ReportRoomAroundScript is ReportRoomScript with the room above and below the
+window as well (glance spec 089): four ints, the room to the left, right,
+above and below, in the compositor's logical pixels, each negative when the
+window is past that edge. It is what a column of drawers chooses its side by
+(glance.Drawer.ChooseIn) and fills to (glance.Panel.FillIn).
+
+It is a script of its own and not a change to ReportRoomScript, because the
+method a program exports for that one takes two ints, and a call with four
+would fail there.
+*/
+func ReportRoomAroundScript(t Target, service, path, iface, method string) string {
+	return t.match() + fmt.Sprintf(`for (const w of workspace.windowList()) {
+    if (matches(w)) {
+        const g = w.frameGeometry;
+        const a = workspace.clientArea(KWin.PlacementArea, w);
+        callDBus(%q, %q, %q, %q,
+                 Math.round(g.x - a.x), Math.round(a.x + a.width - g.x - g.width),
+                 Math.round(g.y - a.y), Math.round(a.y + a.height - g.y - g.height));
+        break;
+    }
+}
+`, service, path, iface, method)
+}
+
+/*
 YieldFocusScript is a KWin script that gives the keyboard back to the window
 a person was in before they clicked a glance panel (spec 068,
 glance.Drawer.SetYield).

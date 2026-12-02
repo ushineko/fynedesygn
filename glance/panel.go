@@ -59,13 +59,17 @@ type Panel struct {
 
 	// side is the side of the cards the drawers open on. sideFixed is set
 	// once a side has been asked for by name; until then the row opens on
-	// whichever side the screen has room on. edgeHeld says the compositor
-	// keeps the window's right edge where it is when the window is made
-	// wider, which is what a left drawer needs where a window cannot move
-	// itself. See Drawer.SetEdgeHeld.
-	side      Side
-	sideFixed bool
-	edgeHeld  bool
+	// whichever side the screen has room on, beside the cards or, with
+	// vertical set, above or below them (spec 089). edgeHeld says the
+	// compositor keeps the window's right edge where it is when the window
+	// is made wider, which is what a left drawer needs where a window cannot
+	// move itself, and bottomHeld the same of the bottom edge for a column
+	// above the cards. See Drawer.SetEdgeHeld and Drawer.SetBottomHeld.
+	side       Side
+	sideFixed  bool
+	vertical   bool
+	edgeHeld   bool
+	bottomHeld bool
 
 	// fill is the row's widths while filled is set, worked out for cards
 	// fillCards wide; fillable and fillToggle are the program's Fill button.
@@ -88,7 +92,7 @@ type Panel struct {
 	// stale is how far the window's content has moved under a pointer that
 	// was not told, and staleAt where that pointer last clicked. See
 	// tapped.
-	stale   float32
+	stale   fyne.Delta
 	staleAt fyne.Position
 
 	// pointer is what the panel remembers to tell Fyne where the pointer is
@@ -417,6 +421,7 @@ func (p *Panel) SetTheme(th fyne.Theme) {
 func (p *Panel) Size() fyne.Size {
 	s := p.cardsSize()
 	s.Width += p.drawersExtra()
+	s.Height += p.drawersHeight()
 	return s
 }
 
@@ -499,10 +504,19 @@ func (p *Panel) resize(fit bool) {
 	// A filled row was worked out for the cards' width (spec 080). Cards
 	// that are now wider or narrower would push the window off the screen
 	// or short of its edge, so the row goes back to its own widths.
-	if p.filled && !p.sameWidth(want.Width, p.fillCards) {
+	filledFor := want.Width
+	if p.side.Vertical() {
+		filledFor = want.Height
+	}
+	if p.filled && !p.sameWidth(filledFor, p.fillCards) {
 		p.endFill()
 		extra = p.drawersExtra()
 		defer p.placeFill()
+	}
+	// A column is as wide as the cards or its widest drawer (spec 089), so
+	// what it adds follows the cards' width as it is now.
+	if p.side.Vertical() {
+		extra = p.columnExtra(want.Width)
 	}
 	if total := p.asked + p.drawerShown; p.sized && !p.sameWidth(total, want.Width+extra) {
 		p.before = total
@@ -511,6 +525,7 @@ func (p *Panel) resize(fit bool) {
 	p.asked, p.sized = want.Width, true
 	p.drawerShown = extra
 	want.Width += extra
+	want.Height += p.drawersHeight()
 
 	p.win.Resize(want)
 	if p.hook != nil {

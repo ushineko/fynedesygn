@@ -16,7 +16,7 @@ under it, and reports whether it could. Quirk 48.
 On Wayland a pointer's position is the last motion event's, in the surface's
 own coordinates, and the compositor sends none when it moves a window under a
 pointer that stays where it is. Fyne then believes the pointer is where it
-was on the window, which is dx away from where it is; a click lands that far
+was on the window, which is (dx, dy) away from where it is; a click lands that far
 off, and when the window has also become narrower the believed place can be
 outside the window altogether, where Fyne finds nothing and the click is
 lost.
@@ -42,17 +42,18 @@ Where that cannot be done -- a test window, another driver, a Fyne that
 renamed the field -- nothing is called and the panel falls back to reading
 the next click itself (Panel.tapped). Called on the main thread.
 */
-func repoint(win fyne.Window, at *pointer, dx float32) bool {
+func repoint(win fyne.Window, at *pointer, dx, dy float32) bool {
 	view := glfwwin.ViewportOf(win)
 	if view == nil {
 		return false
 	}
 	x, y := view.GetCursorPos()
 	if !at.heard || x != at.x || y != at.y {
-		at.moved = 0
+		at.moved, at.movedY = 0, 0
 	}
 	at.x, at.y, at.heard = x, y, true
 	at.moved += dx
+	at.movedY += dy
 
 	if !say(win, view, at) {
 		return false
@@ -78,7 +79,7 @@ func repoint(win fyne.Window, at *pointer, dx float32) bool {
 func say(win fyne.Window, view *glfw.Window, at *pointer) bool {
 	x, y := view.GetCursorPos()
 	if !at.heard || x != at.x || y != at.y {
-		at.moved = 0
+		at.moved, at.movedY = 0, 0
 		return true
 	}
 	// The callback is Fyne's, the only one registered. Reading it means
@@ -90,6 +91,7 @@ func say(win fyne.Window, view *glfw.Window, at *pointer) bool {
 		return false
 	}
 	// Fyne divides a GLFW coordinate by the canvas's scale to make its own.
-	moved(view, x+float64(at.moved*win.Canvas().Scale()), y)
+	scale := win.Canvas().Scale()
+	moved(view, x+float64(at.moved*scale), y+float64(at.movedY*scale))
 	return true
 }

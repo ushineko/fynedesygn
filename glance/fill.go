@@ -121,27 +121,48 @@ Closing a drawer, opening one, CloseDrawers and Restyle end it. What a drawer
 shows does not.
 */
 func (p *Panel) Fill(left, right float32) bool {
+	return p.FillIn(Room{Left: left, Right: right})
+}
+
+/*
+FillIn is Fill given the room on all four sides (spec 089). A column is
+filled down to the bottom of the work area, or up to its top: every drawer
+in it made taller by the same whole number of pixels, as a row's are made
+wider.
+*/
+func (p *Panel) FillIn(r Room) bool {
 	n := len(p.row)
 	if n == 0 {
 		return false
 	}
-	room := right
-	if p.side == Left {
-		room = left
+	room := r.Right
+	switch p.side {
+	case Left:
+		room = r.Left
+	case Below:
+		room = r.Below
+	case Above:
+		room = r.Above
 	}
 	if p.filled {
 		room += p.fill.room
 	}
 	cards := p.CardsSize().Width
+	if p.side.Vertical() {
+		cards = p.cardsSize().Height
+	}
 	own := make([]float32, n)
 	for i, d := range p.row {
 		own[i] = d.width()
+		if p.side.Vertical() {
+			own[i] = d.height()
+		}
 	}
 	f, ok := planFill(p.scale(), cards, p.ownExtra(), p.gap(), room, own)
 	if !ok {
 		return false
 	}
-	before := p.drawersExtra()
+	before := p.extent()
 	p.fill, p.filled = f, true
 	p.fillCards = cards
 	p.reshape(before)
@@ -156,11 +177,11 @@ func (p *Panel) FillHere() (ok, known bool) {
 	if p.win == nil {
 		return false, false
 	}
-	left, right, have := roomBeside(p.win)
+	r, have := roomAround(p.win)
 	if !have {
 		return false, false
 	}
-	return p.Fill(left, right), true
+	return p.FillIn(r), true
 }
 
 // Unfill puts every open drawer back to its own width.
@@ -168,7 +189,7 @@ func (p *Panel) Unfill() {
 	if !p.filled {
 		return
 	}
-	before := p.drawersExtra()
+	before := p.extent()
 	p.filled = false
 	p.reshape(before)
 	p.placeFill()
@@ -235,11 +256,16 @@ func (p *Panel) placeFill() {
 // once for everything it changed.
 func (p *Panel) endFill() { p.filled = false }
 
-// ownExtra is what the open drawers add at their own width.
+// ownExtra is what the open drawers add at their own size: to the width
+// beside the cards, to the height in a column.
 func (p *Panel) ownExtra() float32 {
 	var w float32
 	for _, d := range p.row {
-		w += d.need()
+		if p.side.Vertical() {
+			w += d.needDown()
+		} else {
+			w += d.need()
+		}
 	}
 	return w
 }

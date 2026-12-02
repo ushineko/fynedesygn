@@ -20,12 +20,41 @@ const (
 	// Left opens it to the left: the window grows leftwards, so its right
 	// edge stays where it is and the cards do not move on the screen.
 	Left
+	// Below opens the drawers under the cards, in a column (spec 089). The
+	// window's top edge stays where it is and the window grows downwards.
+	Below
+	// Above opens them over the cards: the window grows upwards, so its
+	// bottom edge stays where it is and the cards do not move on the screen.
+	Above
 )
+
+// Vertical reports whether the side is above or below the cards: the
+// drawers stand in a column and not in a row.
+func (s Side) Vertical() bool { return s == Below || s == Above }
+
+/*
+Room is the room between a window and each edge of its screen's work area,
+in Fyne's units (spec 089): what a drawer chooses its side by and what Fill
+fills. On Windows the window reads it itself (RoomHere); elsewhere a program
+asks the compositor, on Plasma with kwin.ReportRoomAroundScript.
+*/
+type Room struct {
+	Left, Right, Above, Below float32
+}
 
 // DrawerWidthInEms is the drawer's width in text sizes: a name, a figure and
 // something between them, a little wider than a card's least
 // (CardWidthInEms).
 const DrawerWidthInEms = 32
+
+// DrawerHeightInEms is a drawer's height in text sizes in a column above or
+// below the cards (spec 089): about a dozen lines of a list under a heading.
+// Beside the cards a drawer is the cards' height instead.
+const DrawerHeightInEms = 20
+
+// leastHeightInEms is the lowest a drawer in a column may be made: a heading
+// and a few lines.
+const leastHeightInEms = 6
 
 /*
 Drawer is a surface beside the card stack, in the same window and as tall as
@@ -55,8 +84,9 @@ type Drawer struct {
 
 	panel *Panel
 	open  bool
-	// ems is the drawer's own width in text sizes (SetWidthInEms).
-	ems float32
+	// ems is the drawer's own width in text sizes (SetWidthInEms), and
+	// hems its height in a column (SetHeightInEms).
+	ems, hems float32
 
 	// yield gives the keyboard back where the window cannot. See SetYield.
 	yield func()
@@ -96,7 +126,7 @@ type Drawer struct {
 }
 
 func newDrawer(p *Panel) *Drawer {
-	d := &Drawer{panel: p, ems: DrawerWidthInEms, title: canvas.NewText("", nil)}
+	d := &Drawer{panel: p, ems: DrawerWidthInEms, hems: DrawerHeightInEms, title: canvas.NewText("", nil)}
 	d.title.TextStyle = fyne.TextStyle{Bold: true}
 	d.title.Color = d.colour(theme.ColorNamePlaceHolder)
 	d.title.TextSize = d.textSize()
@@ -247,7 +277,7 @@ func (d *Drawer) SetWidthInEms(ems float32) {
 		return
 	}
 	p := d.panel
-	before := p.drawersExtra()
+	before := p.extent()
 	p.endFill()
 	d.ems = ems
 	p.reshape(before)
@@ -256,6 +286,54 @@ func (d *Drawer) SetWidthInEms(ems float32) {
 
 // WidthInEms is the drawer's own width in text sizes.
 func (d *Drawer) WidthInEms() float32 { return d.ems }
+
+// height is the drawer's own height in a column, in Fyne's units.
+func (d *Drawer) height() float32 { return d.textSize() * d.hems }
+
+/*
+SetHeightInEms sets the drawer's height in text sizes in a column above or
+below the cards (spec 089). A new drawer is DrawerHeightInEms; less than a
+heading and a few lines is taken as that least.
+
+It follows SetWidthInEms's rule: the height is the program's, set when the
+drawer opens or is given a new subject and never by a reading. Set on an open
+drawer in a column it is one change of shape. Beside the cards it has no
+effect: a drawer there is the cards' height.
+*/
+func (d *Drawer) SetHeightInEms(ems float32) {
+	ems = max(ems, leastHeightInEms)
+	if d.hems == ems {
+		return
+	}
+	p := d.panel
+	if !d.open || !p.side.Vertical() {
+		d.hems = ems
+		return
+	}
+	before := p.extent()
+	p.endFill()
+	d.hems = ems
+	p.reshape(before)
+	p.placeFill()
+}
+
+// HeightInEms is the drawer's own height in a column, in text sizes.
+func (d *Drawer) HeightInEms() float32 { return d.hems }
+
+// needDown is what the drawer adds to the window's height in a column: its
+// height and the gap between it and what is before it.
+func (d *Drawer) needDown() float32 { return d.height() + d.panel.gap() }
+
+// shownDown is the drawer's height as drawn in a column: its own, or its
+// pixels in a filled column.
+func (d *Drawer) shownDown() float32 {
+	if p := d.panel; p.filled && d.open {
+		if i := p.place(d); i >= 0 && i < len(p.fill.widths) {
+			return p.fill.unit(p.fill.widths[i])
+		}
+	}
+	return d.height()
+}
 
 // need is what the drawer adds to the window when it is open: its width and
 // the gap between it and the cards. extra is what it adds now.
@@ -322,14 +400,20 @@ func (d *Drawer) SetContent(pieces ...Piece) {
 	d.scrollTo(0)
 }
 
-// Available is the room under the heading, inside the drawer's margins, at
-// the height the cards have now.
+// Available is the room under the heading, inside the drawer's margins: at
+// the height the cards have now beside them, and in a column at the drawer's
+// own height and the column's width, this drawer's own included.
 func (d *Drawer) Available() fyne.Size {
-	s := d.panel.cardsSize()
+	p := d.panel
+	width, height := d.shown(), p.cardsSize().Height
+	if p.side.Vertical() {
+		width = max(p.CardsSize().Width, p.columnWidth(), d.width())
+		height = d.shownDown()
+	}
 	// The heading's height, not its title's: a button in the heading is
 	// taller than the title, and the content is laid out under it.
-	height := s.Height - d.padTop() - d.padBottom() - d.titled.MinSize().Height - d.size(theme.SizeNamePadding)
-	return fyne.NewSize(d.shown()-2*d.padH(), max(0, height))
+	height -= d.padTop() + d.padBottom() + d.titled.MinSize().Height + d.size(theme.SizeNamePadding)
+	return fyne.NewSize(width-2*d.padH(), max(0, height))
 }
 
 /*
@@ -370,13 +454,38 @@ func (d *Drawer) Side() Side { return d.panel.side }
 // Auto reports whether the side is chosen by the room on the screen.
 func (d *Drawer) Auto() bool { return !d.panel.sideFixed }
 
-// SetAuto goes back to choosing the side by the room on the screen, each
-// time a drawer opens with none open. It is what a new panel does.
-func (d *Drawer) SetAuto() { d.panel.sideFixed = false }
+// SetAuto goes back to choosing the side beside the cards by the room on the
+// screen, each time a drawer opens with none open. It is what a new panel
+// does.
+func (d *Drawer) SetAuto() { d.setAuto(false) }
+
+// SetAutoVertical chooses the side above or below the cards by the room on
+// the screen instead, each time a drawer opens with none open (spec 089).
+func (d *Drawer) SetAutoVertical() { d.setAuto(true) }
+
+// AutoVertical reports whether the side is chosen by the room above and
+// below the cards.
+func (d *Drawer) AutoVertical() bool { return d.Auto() && d.panel.vertical }
+
+// setAuto chooses by the room on one axis. Drawers open on the other axis
+// move to this one's first side.
+func (d *Drawer) setAuto(vertical bool) {
+	p := d.panel
+	p.sideFixed, p.vertical = false, vertical
+	if p.side.Vertical() == vertical {
+		return
+	}
+	if vertical {
+		p.setSide(Below)
+	} else {
+		p.setSide(Right)
+	}
+}
 
 // SetSide puts the drawers on a side of the cards and keeps them there.
 func (d *Drawer) SetSide(s Side) {
 	d.panel.sideFixed = true
+	d.panel.vertical = s.Vertical()
 	d.panel.setSide(s)
 }
 
@@ -389,16 +498,36 @@ func (p *Panel) setSide(s Side) {
 		return
 	}
 	// As far as the window's place is concerned the drawers are closed on
-	// one side and opened on the other: what left drawers added on the left
-	// comes off, then goes on where the drawers now are.
-	extra := p.drawersExtra()
-	p.shift(extra, 0)
-	p.side = s
-	if s == Left && !p.growsLeft() {
-		p.side = Right
+	// one side and opened on the other: what drawers on the left or above
+	// added there comes off, then goes on where the drawers now are.
+	before := p.extent()
+	if s.Vertical() != p.side.Vertical() {
+		// A row becomes a column or the other way (spec 089 R14): a fill
+		// was for the other axis, and the window changes shape once.
+		p.endFill()
+		p.shift(before, extent{})
+		p.side = p.possible(s)
+		p.reshape(extent{})
+		p.placeFill()
+		return
 	}
-	p.shift(0, extra)
+	p.shift(before, extent{})
+	p.side = p.possible(s)
+	p.shift(extent{}, before)
 	p.body.Refresh()
+}
+
+// possible is the side asked for, or the one on its axis the window can grow
+// towards: drawers that cannot grow leftwards or upwards open on the right or
+// below.
+func (p *Panel) possible(s Side) Side {
+	switch {
+	case s == Left && !p.growsLeft():
+		return Right
+	case s == Above && !p.growsUp():
+		return Below
+	}
+	return s
 }
 
 /*
@@ -416,14 +545,40 @@ millisecond or two. Call it with the answer, then SetOpen. A drawer nobody
 told opens on the right.
 */
 func (d *Drawer) Choose(left, right float32) Side {
+	return d.ChooseIn(Room{Left: left, Right: right})
+}
+
+/*
+ChooseIn is Choose given the room on all four sides (spec 089). A drawer
+that chooses above or below (SetAutoVertical) opens below if it fits there,
+above if it fits only there, and on the side with more room if it fits on
+neither; one that chooses beside reads only the room left and right.
+*/
+func (d *Drawer) ChooseIn(r Room) Side {
 	p := d.panel
 	if p.sideFixed || len(p.row) > 0 {
 		// A row that is out keeps its side: the next drawer goes beyond the
 		// last one, not across the cards from it.
 		return p.side
 	}
-	p.setSide(d.roomiest(left, right))
+	p.setSide(p.possible(d.roomiestIn(r)))
 	return p.side
+}
+
+// roomiestIn is the side by the room, on the axis the panel chooses on.
+func (d *Drawer) roomiestIn(r Room) Side {
+	if !d.panel.vertical {
+		return d.roomiest(r.Left, r.Right)
+	}
+	need := d.needDown()
+	switch {
+	case r.Below >= need:
+		return Below
+	case r.Above >= need, r.Above > r.Below:
+		return Above
+	default:
+		return Below
+	}
 }
 
 func (d *Drawer) roomiest(left, right float32) Side {
@@ -454,9 +609,25 @@ under the pointer that clicked them.
 */
 func (d *Drawer) SetEdgeHeld(held bool) { d.panel.edgeHeld = held }
 
+/*
+SetBottomHeld says the compositor keeps the window's bottom edge where it is
+when the window is made taller or shorter, which a column above the cards
+needs for the cards to stay where they are (spec 089). On Plasma
+kwin.HoldCornerScript holds a bottom corner; on Windows the window moves
+itself and this is not needed.
+
+**A column that cannot grow upwards opens below**, as a row that cannot grow
+leftwards opens on the right.
+*/
+func (d *Drawer) SetBottomHeld(held bool) { d.panel.bottomHeld = held }
+
 // growsLeft reports whether a left drawer can be opened without the cards
 // moving.
 func (p *Panel) growsLeft() bool { return p.selfMoving || p.edgeHeld }
+
+// growsUp reports whether a column above can be opened without the cards
+// moving.
+func (p *Panel) growsUp() bool { return p.selfMoving || p.bottomHeld }
 
 // SetOpen pulls the drawer out or pushes it back. It is a change of shape:
 // the window is resized once, here.
@@ -472,7 +643,7 @@ func (d *Drawer) SetOpen(open bool) {
 		return
 	}
 	p := d.panel
-	before := p.drawersExtra()
+	before := p.extent()
 	// A row that changes is no longer the row that was filled (spec 080 R7,
 	// R9): it goes back to its own widths in the same change of shape.
 	p.endFill()
@@ -521,7 +692,7 @@ func (p *Panel) CloseDrawers() {
 	if len(p.row) == 0 {
 		return
 	}
-	before := p.drawersExtra()
+	before := p.extent()
 	p.endFill()
 	last := p.row[len(p.row)-1]
 	for _, d := range append([]*Drawer(nil), p.row...) {
@@ -552,12 +723,12 @@ func (p *Panel) leave(d *Drawer) {
 func (d *Drawer) settle() {
 	p := d.panel
 	if !p.sideFixed && p.win != nil {
-		if left, right, ok := roomBeside(p.win); ok {
-			p.side = d.roomiest(left, right)
+		if r, ok := roomAround(p.win); ok {
+			p.side = d.roomiestIn(r)
 		}
 	}
-	if p.side == Left && !p.growsLeft() {
-		p.side = Right
+	if s := p.possible(p.side); s != p.side {
+		p.side = s
 	}
 }
 
@@ -784,13 +955,23 @@ func (d *Drawer) Restyle() {
 type drawerLayout struct{ panel *Panel }
 
 func (l *drawerLayout) MinSize([]fyne.CanvasObject) fyne.Size {
-	s := l.panel.stack.MinSize()
-	s.Width += l.panel.drawersExtra()
+	p := l.panel
+	s := p.stack.MinSize()
+	if p.side.Vertical() {
+		s.Width = max(s.Width, p.columnWidth())
+		s.Height += p.drawersHeight()
+		return s
+	}
+	s.Width += p.drawersExtra()
 	return s
 }
 
 func (l *drawerLayout) Layout(_ []fyne.CanvasObject, size fyne.Size) {
 	p := l.panel
+	if p.side.Vertical() {
+		l.column(size)
+		return
+	}
 	extra := p.drawersExtra()
 
 	// A window put back to the width it just left is laid out as the window
@@ -849,6 +1030,51 @@ func (l *drawerLayout) Layout(_ []fyne.CanvasObject, size fyne.Size) {
 	}
 }
 
+/*
+column lays the cards and a column of drawers out (spec 089): every one at
+the window's width, the cards at the top with the drawers under them, or at
+the bottom with the drawers over them, the first drawer next to the cards.
+*/
+func (l *drawerLayout) column(size fyne.Size) {
+	p := l.panel
+	down := p.drawersHeight()
+	cards := fyne.NewSize(size.Width, max(0, size.Height-down))
+	if p.filled {
+		cards.Height = p.fill.unit(p.fill.cards)
+	}
+	origin := fyne.NewPos(0, 0)
+	if p.side == Above {
+		origin.Y = size.Height - cards.Height
+		if p.filled {
+			origin.Y = p.fill.unit(p.fill.window - p.fill.cards)
+		}
+	}
+	gap := p.gap()
+	out := float32(0)
+	for i, d := range p.row {
+		if i > 0 {
+			out += p.row[i-1].needDown()
+		}
+		y, h := float32(0), d.height()
+		switch {
+		case p.filled:
+			f := p.fill
+			y, h = f.unit(f.cards+f.gap+f.before(i)), f.unit(f.widths[i])
+			if p.side == Above {
+				y = f.unit(f.window - f.cards - f.before(i+1))
+			}
+		case p.side == Above:
+			y = origin.Y - gap - h - out
+		default:
+			y = cards.Height + gap + out
+		}
+		d.frame.Move(fyne.NewPos(0, y))
+		d.frame.Resize(fyne.NewSize(size.Width, h))
+	}
+	p.stack.Move(origin)
+	p.stack.Resize(cards)
+}
+
 // Drawer is the panel's first drawer. It is there from the start, closed and
 // empty.
 func (p *Panel) Drawer() *Drawer { return p.drawer }
@@ -895,10 +1121,19 @@ are on has a drawer's Reach to spare, so that the window never runs off the
 screen.
 */
 func (p *Panel) Fits(left, right float32) bool {
+	return p.FitsIn(Room{Left: left, Right: right})
+}
+
+// FitsIn is Fits given the room on all four sides (spec 089): for a column,
+// whether its side has a drawer's height and a gap to spare.
+func (p *Panel) FitsIn(r Room) bool {
 	if len(p.row) == 0 {
 		return true
 	}
-	return p.Room(left, right) >= DrawerWidthInEms
+	if p.side.Vertical() {
+		return p.RoomIn(r) >= DrawerHeightInEms
+	}
+	return p.RoomIn(r) >= DrawerWidthInEms
 }
 
 /*
@@ -911,12 +1146,25 @@ A program that sets drawers' widths asks it before opening one and opens it
 at most this wide; Fits is whether a drawer of DrawerWidthInEms fits.
 */
 func (p *Panel) Room(left, right float32) float32 {
-	room := right
+	return p.RoomIn(Room{Left: left, Right: right})
+}
+
+// RoomIn is Room given the room on all four sides (spec 089). For a column it
+// is the tallest drawer that fits on its side, or with none open on the
+// larger of above and below.
+func (p *Panel) RoomIn(r Room) float32 {
+	room := r.Right
 	switch {
+	case p.side.Vertical() && len(p.row) == 0:
+		room = max(r.Above, r.Below)
+	case p.side == Below:
+		room = r.Below
+	case p.side == Above:
+		room = r.Above
 	case len(p.row) == 0:
-		room = max(left, right)
+		room = max(r.Left, r.Right)
 	case p.side == Left:
-		room = left
+		room = r.Left
 	}
 	return (room - p.gap()) / p.textSize()
 }
@@ -928,11 +1176,11 @@ func (p *Panel) RoomHere() (ems float32, known bool) {
 	if p.win == nil {
 		return 0, false
 	}
-	left, right, ok := roomBeside(p.win)
+	r, ok := roomAround(p.win)
 	if !ok {
 		return 0, false
 	}
-	return p.Room(left, right), true
+	return p.RoomIn(r), true
 }
 
 // place is the drawer's index in the row, or -1 when it is not out.
@@ -955,18 +1203,22 @@ func (p *Panel) FitsHere() (fits, known bool) {
 	if p.win == nil {
 		return false, false
 	}
-	left, right, ok := roomBeside(p.win)
+	r, ok := roomAround(p.win)
 	if !ok {
 		return false, false
 	}
-	return p.Fits(left, right), true
+	return p.FitsIn(r), true
 }
 
 // Opened is how many drawers are open.
 func (p *Panel) Opened() int { return len(p.row) }
 
-// drawersExtra is what the open drawers add to the window's width.
+// drawersExtra is what the open drawers add to the window's width: in a
+// column, what the widest is wider than the cards.
 func (p *Panel) drawersExtra() float32 {
+	if p.side.Vertical() {
+		return p.columnExtra(p.CardsSize().Width)
+	}
 	if p.filled && len(p.row) > 0 {
 		return p.fill.extra(p.fillCards)
 	}
@@ -975,6 +1227,54 @@ func (p *Panel) drawersExtra() float32 {
 		w += d.extra()
 	}
 	return w
+}
+
+// columnWidth is the widest open drawer's own width.
+func (p *Panel) columnWidth() float32 {
+	var w float32
+	for _, d := range p.row {
+		w = max(w, d.width())
+	}
+	return w
+}
+
+// columnExtra is what a column adds to the width of cards that wide.
+func (p *Panel) columnExtra(cards float32) float32 {
+	return max(0, p.columnWidth()-cards)
+}
+
+// drawersHeight is what the open drawers add to the window's height: nothing
+// beside the cards, and a column's height above or below them.
+func (p *Panel) drawersHeight() float32 {
+	if !p.side.Vertical() || len(p.row) == 0 {
+		return 0
+	}
+	if p.filled {
+		return p.fill.extra(p.fillCards)
+	}
+	var h float32
+	for _, d := range p.row {
+		h += d.needDown()
+	}
+	return h
+}
+
+// extent is what the open drawers add to the window, across and down.
+type extent struct{ w, h float32 }
+
+func (p *Panel) extent() extent { return extent{p.drawersExtra(), p.drawersHeight()} }
+
+// lead is the part of an extent that moves the window's origin: the width
+// for a row on the left, the height for a column above, and nothing
+// otherwise.
+func (p *Panel) lead(e extent) float32 {
+	switch p.side {
+	case Left:
+		return e.w
+	case Above:
+		return e.h
+	}
+	return 0
 }
 
 /*
@@ -1018,17 +1318,17 @@ stood 141 px too tall under its cards until the next reading resized it.
 Resize measures the cards as they are, which is at the width they have had
 all along, and Fyne lays the body out at the new size.
 */
-func (p *Panel) reshape(before float32) {
-	after := p.drawersExtra()
+func (p *Panel) reshape(before extent) {
+	after := p.extent()
 	if p.win == nil || p.tuck.tucked {
 		// Tucked, the drawers change out of sight and the window stays the
 		// square (spec 081 R7).
 		p.body.Refresh()
 		return
 	}
-	// Growing leftwards moves before it grows and shrinking moves after, so
-	// the cards are never drawn outside the window.
-	if after > before {
+	// Growing leftwards or upwards moves before it grows and shrinking moves
+	// after, so the cards are never drawn outside the window.
+	if p.lead(after) > p.lead(before) {
 		p.shift(before, after)
 		p.Resize()
 	} else {
@@ -1038,14 +1338,25 @@ func (p *Panel) reshape(before float32) {
 	p.body.Refresh()
 }
 
-// shift moves the window's origin for a left drawer whose width went from
-// before to after.
-func (p *Panel) shift(before, after float32) {
-	if p.win == nil || p.side != Left || before == after {
+// shift moves the window's origin for drawers on the left whose width, or a
+// column above whose height, went from before to after.
+func (p *Panel) shift(before, after extent) {
+	if p.win == nil || p.lead(before) == p.lead(after) {
+		return
+	}
+	if p.side == Above {
+		if p.selfMoving {
+			cards := p.cardsSize().Height
+			moveWindowUp(p.win, cards+before.h, cards+after.h)
+			return
+		}
+		if !repoint(p.win, &p.pointer, 0, after.h-before.h) {
+			p.stale.DY += after.h - before.h
+		}
 		return
 	}
 	if p.selfMoving {
-		moveWindowBy(p.win, p.asked+before, p.asked+after)
+		moveWindowBy(p.win, p.asked+before.w, p.asked+after.w)
 		return
 	}
 	// The compositor moved the window, and the pointer was not told (quirk
@@ -1053,8 +1364,8 @@ func (p *Panel) shift(before, after float32) {
 	// much, under a pointer Fyne believes is where it was. Fyne is told
 	// where it is; where it cannot be told, the next click is read with the
 	// difference added (Panel.tapped).
-	if !repoint(p.win, &p.pointer, after-before) {
-		p.stale += after - before
+	if !repoint(p.win, &p.pointer, after.w-before.w, 0) {
+		p.stale.DX += after.w - before.w
 	}
 }
 
@@ -1081,7 +1392,9 @@ func pixelsMoved(scale, before, after float32) int32 {
 type pointer struct {
 	x, y  float64
 	heard bool
-	moved float32
+	// moved and movedY are how far the window has moved under it, across
+	// and down.
+	moved, movedY float32
 
 	// watched is set once the window's focus is being watched, to say the
 	// place again when Fyne forgets it.

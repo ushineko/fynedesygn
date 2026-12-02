@@ -51,7 +51,8 @@ the horizontal path as it is.
   sides and keeps it.
 - R3 **`Room`** is a struct of the room between the window and each edge of
   its screen's work area: `Left`, `Right`, `Above`, `Below`, in Fyne's units.
-  `Known` is false where nothing could read it. New methods take it:
+  Where nothing can read it the methods that read it themselves (`RoomHere`)
+  say so with `known`, as now. New methods take it:
   `Drawer.ChooseIn(Room)`, `Panel.FitsIn(Room)`, `Panel.RoomIn(Room)` and
   `Panel.FillIn(Room)`. The two-number methods (`Choose`, `Fits`, `Room`,
   `Fill`) stay and mean the beside sides, so a program written for them is
@@ -113,8 +114,11 @@ the horizontal path as it is.
 
 ### Tucking
 
-- R15 Tucking (spec 081) is unchanged: a tucked panel shows no drawers, and
-  `TuckCorner` takes the corner by the room beside the window as now.
+- R15 Tucking (spec 081) is unchanged for a row: a tucked panel shows no
+  drawers, and `TuckCorner` takes the corner away from a row that is open. A
+  column has no side away from it across the screen, so with a column open
+  the corner is the one a panel with none open takes: the side with less
+  room, the screen's edge the panel stands against.
 
 ### Plasma scripts
 
@@ -122,13 +126,16 @@ the horizontal path as it is.
   left, right, above and below, in the compositor's logical pixels. It is a
   separate script, because the D-Bus method a program exports for
   `ReportRoomScript` takes two ints and changing it would break that program.
-- R17 **`kwin.HoldBottomEdgeScript`** keeps a window's bottom edge where it is
-  when the window changes its own height. It mirrors `HoldRightEdgeScript`,
-  including the put-back undo of spec 071 and #236. If the desk shows that
-  Plasma 6.8 keeps the centre on a change of height as it does on a change of
-  width, **`kwin.HoldTopEdgeScript`** is added for `Below` as
-  `HoldLeftEdgeScript` was for `Right`, and the finding is recorded under
-  "Found on the desk".
+- R17 **The bottom edge is held by `kwin.HoldCornerScript`** with the left
+  corner (spec 081). It already keeps a window's bottom-left corner where it
+  is when the window changes its own size, with the put-back undo of spec 071
+  and #236, which is what a column above needs: the window grows upwards and,
+  when the column is wider than the cards, rightwards. No new script is
+  written for it. A program loads it in place of the hold-edge script while
+  the column is above and says so with `SetBottomHeld`. If the desk shows
+  that Plasma 6.8 keeps the centre on a change of height, as it does on a
+  change of width, a script holding the top-left corner is added for `Below`,
+  and the finding is recorded under "Found on the desk".
 
 ### Documentation and the example
 
@@ -153,15 +160,16 @@ the horizontal path as it is.
       width, narrowing when it closes (R7).
 - [ ] Every change of shape in the column is exactly one window resize (R9),
       counted with the test window.
-- [ ] `FitsIn` and `RoomIn` on both axes, and `planFill` heights summing to
-      the room in whole device pixels at scales 1, 1.25 and 1.5 (R11, R12).
+- [ ] `FitsIn` and `RoomIn` on both axes (R11); `FillIn` on a column, below
+      and above, reaching the edge with every drawer the same height and
+      `Unfill` putting the window back (R12). `planFill` is the one spec 080
+      tests at fractional scales.
 - [ ] Changing the side between axes with drawers open is one resize, and
       the drawers stay open (R14).
 - [ ] With `Right` and `Left` the existing drawer, fill and tuck tests pass
       unchanged (R3, R15).
-- [ ] `ReportRoomAroundScript` and `HoldBottomEdgeScript` are covered by the
-      script tests, including a run against Plasma 6.8's behaviour as
-      `plasma68_test.go` runs the others (R16, R17).
+- [ ] `ReportRoomAroundScript` is covered by the script tests, quoting
+      included, and `ReportRoomScript` is unchanged (R16).
 - [ ] Real window on Plasma, through hayami built on the latest Fyne fork: a
       column below and above; for `Above` the cards' screen position is the
       same before and after opening three drawers and closing them, recovered

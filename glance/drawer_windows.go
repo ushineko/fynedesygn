@@ -37,35 +37,52 @@ func hwndOf(win fyne.Window) uintptr {
 // before to after, in Fyne's units, so its right edge stays; it leaves the
 // size alone. See pixelsMoved.
 func moveWindowBy(win fyne.Window, before, after float32) {
+	nudge(win, pixelsMoved(win.Canvas().Scale(), before, after), 0)
+}
+
+// moveWindowUp moves the window up or down by as much as its height changes
+// from before to after, in Fyne's units, so its bottom edge stays: a column
+// of drawers above the cards (spec 089). It leaves the size alone.
+func moveWindowUp(win fyne.Window, before, after float32) {
+	nudge(win, 0, pixelsMoved(win.Canvas().Scale(), before, after))
+}
+
+// nudge moves the window by whole device pixels.
+func nudge(win fyne.Window, dx, dy int32) {
 	hwnd := hwndOf(win)
-	if hwnd == 0 {
+	if hwnd == 0 || (dx == 0 && dy == 0) {
 		return
 	}
-	px := pixelsMoved(win.Canvas().Scale(), before, after)
 	var r edges
 	if ok, _, _ := getWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&r))); ok == 0 {
 		return
 	}
 	const noSize, noZOrder, noActivate = 0x0001, 0x0004, 0x0010
 	_, _, _ = setWindowPos.Call(hwnd, 0,
-		uintptr(r.left+px), uintptr(r.top), 0, 0, noSize|noZOrder|noActivate)
+		uintptr(r.left+dx), uintptr(r.top+dy), 0, 0, noSize|noZOrder|noActivate)
 }
 
-// roomBeside is the room between the window and each side of its monitor's
+// roomAround is the room between the window and each edge of its monitor's
 // work area, the taskbar left out, in Fyne's units.
-func roomBeside(win fyne.Window) (left, right float32, ok bool) {
+func roomAround(win fyne.Window) (Room, bool) {
 	hwnd, scale := hwndOf(win), win.Canvas().Scale()
 	if hwnd == 0 || scale == 0 {
-		return 0, 0, false
+		return Room{}, false
 	}
 	var r edges
 	if got, _, _ := getWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&r))); got == 0 {
-		return 0, 0, false
+		return Room{}, false
 	}
 	mon, _, _ := monitorFromRect.Call(uintptr(unsafe.Pointer(&r)), monitorDefaultToNearest)
 	info := monitorInfo{size: uint32(unsafe.Sizeof(monitorInfo{}))}
 	if got, _, _ := getMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&info))); got == 0 {
-		return 0, 0, false
+		return Room{}, false
 	}
-	return float32(r.left-info.work.left) / scale, float32(info.work.right-r.right) / scale, true
+	w := info.work
+	return Room{
+		Left:  float32(r.left-w.left) / scale,
+		Right: float32(w.right-r.right) / scale,
+		Above: float32(r.top-w.top) / scale,
+		Below: float32(w.bottom-r.bottom) / scale,
+	}, true
 }

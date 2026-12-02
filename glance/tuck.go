@@ -113,7 +113,7 @@ A program on Plasma asks it before Tuck, to load the corner script for that
 corner.
 */
 func (p *Panel) TuckCorner(left, right float32) Side {
-	if len(p.row) > 0 {
+	if len(p.row) > 0 && !p.side.Vertical() {
 		if p.side == Left {
 			return Right
 		}
@@ -171,11 +171,11 @@ func (p *Panel) TuckHere() (ok, known bool) {
 	if p.win == nil {
 		return false, false
 	}
-	left, right, have := roomBeside(p.win)
+	r, have := roomAround(p.win)
 	if !have {
 		return false, false
 	}
-	return p.Tuck(p.TuckCorner(left, right)), true
+	return p.Tuck(p.TuckCorner(r.Left, r.Right)), true
 }
 
 /*

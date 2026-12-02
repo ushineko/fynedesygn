@@ -109,6 +109,27 @@ func TestAColumnThatCannotGrowUpwardsOpensBelow(t *testing.T) {
 	assert.Positive(t, p.CardsOrigin().Y)
 }
 
+// R5. On a desktop where the window cannot move itself a program chooses,
+// then has the compositor hold the edge for the side chosen, then opens:
+// the choice is above, and whether it can be is settled at the opening.
+func TestAboveIsChosenBeforeTheEdgeIsHeld(t *testing.T) {
+	for _, held := range []bool{true, false} {
+		w, _, _ := drawerWindow(t, glance.Options{Title: "column"})
+		p, d := w.Panel(), w.Panel().Drawer()
+		p.SetSelfMoving(false)
+		d.SetAutoVertical()
+
+		assert.Equal(t, glance.Above, d.ChooseIn(glance.Room{Above: 5000}))
+		d.SetBottomHeld(held)
+		d.SetOpen(true)
+		if held {
+			assert.Equal(t, glance.Above, d.Side())
+		} else {
+			assert.Equal(t, glance.Below, d.Side(), "a column that cannot grow upwards opened above")
+		}
+	}
+}
+
 // R6, R7, R8, R10. A drawer below: the window grows down by the drawer and a
 // gap, is as wide as the drawer, and the cards stand at the top at that
 // width with the drawer under them.
@@ -238,7 +259,7 @@ func TestAColumnDrawersContentDoesNotSetTheHeight(t *testing.T) {
 	assert.Positive(t, fit)
 	assert.Less(t, fit, 60)
 	assert.Less(t, d.Available().Height, d.Frame().Size().Height)
-	assert.InDelta(t, d.Frame().Size().Width, d.Available().Width+2*glance.CardPadH(), 0.01)
+	assert.InDelta(t, d.Frame().Size().Width, d.Available().Width+d.Margins(), 0.01)
 }
 
 // R8. SetHeightInEms has a floor, and beside the cards it changes nothing

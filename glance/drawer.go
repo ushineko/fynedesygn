@@ -416,6 +416,12 @@ func (d *Drawer) Available() fyne.Size {
 	return fyne.NewSize(width-2*d.padH(), max(0, height))
 }
 
+// Margins is how much wider the drawer is than its Available: its margins on
+// both sides, in the panel's face. A program that works out the width a list
+// wants (SetWidthInEms) adds them to the list's own; in a column a drawer is
+// drawn wider than its own width, so the two cannot be told apart from it.
+func (d *Drawer) Margins() float32 { return 2 * d.padH() }
+
 /*
 Fit is how many lines like line fit in the drawer under the pieces named,
 which are the ones always shown above the list: a Filter, a note.
@@ -553,6 +559,10 @@ ChooseIn is Choose given the room on all four sides (spec 089). A drawer
 that chooses above or below (SetAutoVertical) opens below if it fits there,
 above if it fits only there, and on the side with more room if it fits on
 neither; one that chooses beside reads only the room left and right.
+
+Whether the window can grow that way is settled when the drawer opens, not
+here: a program on Plasma chooses first, then loads the script that holds the
+edge for the side chosen (SetEdgeHeld, SetBottomHeld), then opens.
 */
 func (d *Drawer) ChooseIn(r Room) Side {
 	p := d.panel
@@ -561,7 +571,7 @@ func (d *Drawer) ChooseIn(r Room) Side {
 		// last one, not across the cards from it.
 		return p.side
 	}
-	p.setSide(p.possible(d.roomiestIn(r)))
+	p.setSide(d.roomiestIn(r))
 	return p.side
 }
 

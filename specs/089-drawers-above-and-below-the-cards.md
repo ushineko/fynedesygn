@@ -78,7 +78,12 @@ the horizontal path as it is.
   drawer's `SetWidthInEms` width. The cards and each drawer are laid out at
   that width. Closing the widest drawer narrows the window back, in the same
   change of shape. `CardsSize` still reports the cards' own size, so a
-  program that remembers its place is unaffected.
+  program that remembers its place is unaffected. **The column widens
+  towards the room beside it**: rightwards, or leftwards for a panel nearer
+  the screen's right edge, so the cards' far edge stays where it is. On
+  Windows the window reads the room and moves itself; elsewhere it widens
+  leftwards while the program says the right edge is held (`SetEdgeHeld`,
+  which keeps its meaning for a row).
 - R8 **Height.** A drawer in the column is `DrawerHeightInEms` text sizes
   tall (proposed: 20; tuned on the desk with hayami and recorded here), set
   per drawer with `Drawer.SetHeightInEms` under the same rules as
@@ -126,16 +131,15 @@ the horizontal path as it is.
   left, right, above and below, in the compositor's logical pixels. It is a
   separate script, because the D-Bus method a program exports for
   `ReportRoomScript` takes two ints and changing it would break that program.
-- R17 **The bottom edge is held by `kwin.HoldCornerScript`** with the left
-  corner (spec 081). It already keeps a window's bottom-left corner where it
-  is when the window changes its own size, with the put-back undo of spec 071
-  and #236, which is what a column above needs: the window grows upwards and,
-  when the column is wider than the cards, rightwards. No new script is
-  written for it. A program loads it in place of the hold-edge script while
-  the column is above and says so with `SetBottomHeld`. If the desk shows
-  that Plasma 6.8 keeps the centre on a change of height, as it does on a
-  change of width, a script holding the top-left corner is added for `Below`,
-  and the finding is recorded under "Found on the desk".
+- R17 **A column holds a corner of the window on Plasma**, in place of the
+  hold-edge script: above the cards a bottom corner, with
+  `kwin.HoldCornerScript` (spec 081), which keeps it with the put-back undo of
+  spec 071 and #236; below them a top corner, with
+  `kwin.HoldTopCornerScript`, the same script with the top edge held. The
+  right corner for a panel nearer the screen's right edge, the left one
+  otherwise. The program says which with `SetBottomHeld` and `SetEdgeHeld`.
+  A top corner is needed because Plasma 6.8 keeps a window's centre when its
+  height changes, as it does for its width (found on the desk, below).
 
 ### Documentation and the example
 
@@ -148,36 +152,37 @@ the horizontal path as it is.
 
 ## Acceptance Criteria
 
-- [ ] `Side.Vertical`, `SetAutoVertical`, `AutoVertical` and `SetSide` with
+- [x] `Side.Vertical`, `SetAutoVertical`, `AutoVertical` and `SetSide` with
       `Below`/`Above`: unit tests, including that `SetAuto` still chooses
       beside.
-- [ ] `ChooseIn` picks below, then above, then the roomier side (R4); a
+- [x] `ChooseIn` picks below, then above, then the roomier side (R4); a
       column that is open keeps its side; `Above` without the bottom edge held
-      opens below (R5). Unit tests.
-- [ ] Layout tests with a panel built headless: a column of one, two and
+      opens below (R5), settled at the opening and not at the choice, so a
+      program can hold the edge between the two. Unit tests.
+- [x] Layout tests with a panel built headless: a column of one, two and
       three drawers below and above, at the stated positions and sizes (R6,
       R8, R10); the window as wide as the widest drawer and the cards at that
       width, narrowing when it closes (R7).
-- [ ] Every change of shape in the column is exactly one window resize (R9),
+- [x] Every change of shape in the column is exactly one window resize (R9),
       counted with the test window.
-- [ ] `FitsIn` and `RoomIn` on both axes (R11); `FillIn` on a column, below
+- [x] `FitsIn` and `RoomIn` on both axes (R11); `FillIn` on a column, below
       and above, reaching the edge with every drawer the same height and
       `Unfill` putting the window back (R12). `planFill` is the one spec 080
       tests at fractional scales.
-- [ ] Changing the side between axes with drawers open is one resize, and
+- [x] Changing the side between axes with drawers open is one resize, and
       the drawers stay open (R14).
-- [ ] With `Right` and `Left` the existing drawer, fill and tuck tests pass
+- [x] With `Right` and `Left` the existing drawer, fill and tuck tests pass
       unchanged (R3, R15).
-- [ ] `ReportRoomAroundScript` is covered by the script tests, quoting
-      included, and `ReportRoomScript` is unchanged (R16).
-- [ ] Real window on Plasma, through hayami built on the latest Fyne fork: a
-      column below and above; for `Above` the cards' screen position is the
-      same before and after opening three drawers and closing them, recovered
-      from screenshots; the test is falsified once by not loading the bottom
-      edge script.
+- [x] `ReportRoomAroundScript` and `HoldTopCornerScript` are covered by the
+      script tests, quoting included, and `ReportRoomScript` and
+      `HoldCornerScript` are unchanged in what they hold (R16, R17).
+- [x] Real window on Plasma, through hayami: a column below and above, at
+      both edges of the screen; the window's place the same before and after
+      opening drawers and closing them; the first build, which held an edge
+      and not a corner, is the falsification (below).
 - [ ] Real window on Windows 11 (VM), through hayami: the same for `Above`
       with the window moving itself; `RoomHere` reports four sides.
-- [ ] `docs/glance.md` and the example updated (R18, R19).
+- [x] `docs/glance.md` and the example updated (R18, R19).
 
 ## Risks & Assumptions
 
@@ -205,4 +210,31 @@ present ones are, by the consuming program over the session bus.
 
 ## Found on the desk
 
-(Recorded during the real-window checks.)
+Through hayami (its spec 120), on a second Plasma 6.8.2 desktop with one
+screen of 2560 by 1440 at a scale of 1.5, built on the Fyne fork's
+v2.9.0-ushineko.5. Geometry read with `kdotool getwindowgeometry`, pictures
+with `spectacle`, clicks with `ydotool`.
+
+- **Plasma 6.8 keeps a window's centre when its height changes.** The first
+  build held the left edge for a column below, as for a row on the right.
+  A column opened at the top of the screen looked right only because the work
+  area stopped the window going higher; closing it put the window at y 150.7
+  from 46, half the column's 209 lower. `HoldTopCornerScript` was written
+  for it (R17), and with it the window stayed at (40, 46) through two
+  openings and closings.
+- **A column wider than the cards, on a panel against the right edge**, was
+  pushed left by the corner script's hold inside the work area, and the
+  left corner it held kept it there: closed, the panel stood at x 2198.7 and
+  not 2320. The column now widens towards the room (R7) with the right corner
+  held, and the panel came back to (2320, 932) after a column of four above
+  it, Fill and Unfill, and a column below it at the top of the screen.
+- **`ChooseIn` settled `possible` at the choice**, so on Plasma, where the
+  program loads the corner script after choosing, a column never opened
+  above. It is now settled at the opening, as `Choose` leaves it.
+- A drawer showing a process list for 18 seconds, a reading every few,
+  left the window at 361.3 by 717.3 throughout.
+- No put-back on the height axis was seen (Risks): no window came back at a
+  height it had just left.
+- **A click with the pointer already over a panel that has just started is
+  not seen** until the pointer moves: Fyne has had no motion event. Not this
+  spec's, and how a panel started under a still pointer has always been.

@@ -287,12 +287,15 @@ MIT. See [LICENSE](LICENSE).
   [#266](https://github.com/ushineko/fynedesygn/issues/266)). `Side` gains
   `Below` and `Above`; `Drawer.SetAutoVertical` chooses between them by the
   room on the screen, and `ChooseIn`, `FitsIn`, `RoomIn` and `FillIn` take a
-  `Room` of all four sides. The column is as wide as its widest drawer, each
-  drawer a fixed height (`DrawerHeightInEms`, `Drawer.SetHeightInEms`), and
-  `Above` keeps the cards in place by moving the window on Windows and by
-  `kwin.HoldCornerScript` with `Drawer.SetBottomHeld` on Plasma.
-  `kwin.ReportRoomAroundScript` reports the four sides. The row beside the
-  cards and its methods are unchanged. For hayami's side-of-the-screen panel.
+  `Room` of all four sides. The column is as wide as its widest drawer and
+  widens towards the room beside it, each drawer a fixed height
+  (`DrawerHeightInEms`, `Drawer.SetHeightInEms`); the cards stay in place, the
+  window moving itself on Windows and a corner held on Plasma
+  (`kwin.HoldCornerScript` above, the new `kwin.HoldTopCornerScript` below,
+  with `Drawer.SetBottomHeld` and `SetEdgeHeld`). `kwin.ReportRoomAroundScript`
+  reports the four sides, and `Drawer.Margins` gives a drawer's side margins.
+  The row beside the cards and its methods are unchanged. For hayami's
+  side-of-the-screen panel.
 
 ### 0.1.126 (2026-11-22)
 

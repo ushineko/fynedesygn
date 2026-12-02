@@ -1369,9 +1369,16 @@ drawers can stand in a column instead (spec 089): **`Below`** the cards, or
   it, and a list is cut to it.
 - **The cards do not move on the screen.** Below, the window keeps its top
   edge and grows downwards. Above, it keeps its bottom edge, so it moves up
-  as it grows: on Windows the window moves itself; on Plasma
-  `kwin.HoldCornerScript` with the left corner holds the bottom-left corner
-  while it is loaded, and the program then calls `Drawer.SetBottomHeld(true)`.
+  as it grows. A column wider than the cards widens towards the room beside
+  it: rightwards, or leftwards for a panel nearer the screen's right edge.
+  On Windows the window reads the room and moves itself. On Plasma the
+  program holds a corner while the column is out, in place of the hold-edge
+  script: `kwin.HoldCornerScript` above the cards, `kwin.HoldTopCornerScript`
+  below them, the right corner for a panel nearer the right edge. It then
+  calls `Drawer.SetBottomHeld(true)` for a bottom corner and
+  `Drawer.SetEdgeHeld(true)` for a right one. A top corner is needed too:
+  Plasma 6.8 keeps a window's centre when its height changes, and a column
+  below that closed put the cards half its height lower.
   **A column that cannot grow upwards opens below.**
 - **Fill** makes every drawer in the column the same number of device pixels
   taller until the window reaches the top or bottom of the work area, as it

@@ -73,6 +73,20 @@ func TestTheRoomScriptReportsBothSides(t *testing.T) {
 	assert.Contains(t, s, "if (matches(w))")
 }
 
+// Spec 089 R16. The room around is four numbers, in the same area, in the
+// order left, right, above, below; the two-number script is unchanged.
+func TestTheRoomAroundScriptReportsAllFourSides(t *testing.T) {
+	s := kwin.ReportRoomAroundScript(panel, "org.ushineko.Example", "/Window", "org.ushineko.Window", "Room")
+
+	assert.Contains(t, s, "workspace.clientArea(KWin.PlacementArea, w)")
+	assert.Contains(t, s, `callDBus("org.ushineko.Example", "/Window", "org.ushineko.Window", "Room",`)
+	assert.Contains(t, s, "Math.round(g.x - a.x), Math.round(a.x + a.width - g.x - g.width),\n"+
+		"                 Math.round(g.y - a.y), Math.round(a.y + a.height - g.y - g.height));")
+	assert.Contains(t, s, "if (matches(w))")
+	assert.NotContains(t, kwin.ReportRoomScript(panel, "a", "/b", "c", "d"), "g.y",
+		"the two-number script changed, and the method a program exports for it takes two ints")
+}
+
 // R22. The keyboard goes back only from the panel, to a window a person
 // could have been typing in, on this desktop.
 func TestTheYieldScriptActsOnlyFromThePanel(t *testing.T) {
@@ -100,6 +114,7 @@ func TestADrawerScriptCannotBeEscapedByItsStrings(t *testing.T) {
 		"hold":  kwin.HoldRightEdgeScript(target),
 		"left":  kwin.HoldLeftEdgeScript(target),
 		"room":  kwin.ReportRoomScript(target, bad, bad, bad, bad),
+		"round": kwin.ReportRoomAroundScript(target, bad, bad, bad, bad),
 		"yield": kwin.YieldFocusScript(target),
 	} {
 		assert.NotContains(t, s, `x"; workspace`, name)

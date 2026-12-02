@@ -49,10 +49,10 @@ func (p *Panel) tapped(at fyne.Position) {
 	// This is the fallback: where Fyne's own idea of the pointer can be put
 	// right (repoint), stale stays at nothing.
 	if at != p.staleAt {
-		p.stale = 0
+		p.stale = fyne.Delta{}
 	}
 	p.staleAt = at
-	at.X += p.stale
+	at = at.Add(p.stale)
 
 	shift := p.shifted()
 

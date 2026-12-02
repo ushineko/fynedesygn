@@ -2,7 +2,7 @@
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/ushineko/fynedesygn.svg)](https://pkg.go.dev/github.com/ushineko/fynedesygn)
 
-**Version**: 0.1.126
+**Version**: 0.1.127
 
 A design system and wrapper library for building desktop user interfaces with
 [Fyne](https://fyne.io) in Go. It is the maintained home of the Fyne design
@@ -280,6 +280,22 @@ Work is specified in `specs/` and follows the conventions in
 MIT. See [LICENSE](LICENSE).
 
 ## Changelog
+
+### 0.1.127 (2026-12-01)
+
+- **Added**: drawers in a column above or below the cards (spec 089,
+  [#266](https://github.com/ushineko/fynedesygn/issues/266)). `Side` gains
+  `Below` and `Above`; `Drawer.SetAutoVertical` chooses between them by the
+  room on the screen, and `ChooseIn`, `FitsIn`, `RoomIn` and `FillIn` take a
+  `Room` of all four sides. The column is as wide as its widest drawer and
+  widens towards the room beside it, each drawer a fixed height
+  (`DrawerHeightInEms`, `Drawer.SetHeightInEms`); the cards stay in place, the
+  window moving itself on Windows and a corner held on Plasma
+  (`kwin.HoldCornerScript` above, the new `kwin.HoldTopCornerScript` below,
+  with `Drawer.SetBottomHeld` and `SetEdgeHeld`). `kwin.ReportRoomAroundScript`
+  reports the four sides, and `Drawer.Margins` gives a drawer's side margins.
+  The row beside the cards and its methods are unchanged. For hayami's
+  side-of-the-screen panel.
 
 ### 0.1.126 (2026-11-22)
 

@@ -14,13 +14,17 @@ const movesItself = false
 // drawer opens on the right.
 func moveWindowBy(fyne.Window, float32, float32) {}
 
+// moveWindowUp does nothing here: the compositor holds the bottom edge
+// (kwin.HoldCornerScript), or the column opens below.
+func moveWindowUp(fyne.Window, float32, float32) {}
+
 // moveCorner does nothing here: the compositor holds the corner
 // (kwin.HoldCornerScript).
 func moveCorner(fyne.Window, Side, fyne.Size, fyne.Size) {}
 
-// roomBeside cannot answer here. A program asks the compositor and tells the
-// drawer with Drawer.Choose.
-func roomBeside(fyne.Window) (left, right float32, ok bool) { return 0, 0, false }
+// roomAround cannot answer here. A program asks the compositor and tells the
+// drawer with Drawer.ChooseIn.
+func roomAround(fyne.Window) (Room, bool) { return Room{}, false }
 
 // yieldFocus reports that this platform has no way of its own: a Wayland
 // client cannot activate another program's window. Drawer.SetYield is the

@@ -70,6 +70,9 @@ type Panel struct {
 	vertical   bool
 	edgeHeld   bool
 	bottomHeld bool
+	// widensLeft is whether a column wider than the cards widens leftwards,
+	// settled when the first drawer opens (spec 089).
+	widensLeft bool
 
 	// fill is the row's widths while filled is set, worked out for cards
 	// fillCards wide; fillable and fillToggle are the program's Fill button.

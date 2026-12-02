@@ -616,6 +616,11 @@ holds the edge, and the program says so here.
 **A drawer that cannot grow leftwards opens on the right**, whatever side was
 asked for. The other choice is cards that jump sideways by the drawer's width
 under the pointer that clicked them.
+
+In a column (spec 089) the same call says the window keeps its right edge as
+the column widens past the cards, so it widens leftwards: what a panel nearer
+the screen's right edge needs. On Plasma kwin.HoldTopCornerScript or
+kwin.HoldCornerScript with the right corner holds it.
 */
 func (d *Drawer) SetEdgeHeld(held bool) { d.panel.edgeHeld = held }
 
@@ -732,13 +737,22 @@ func (p *Panel) leave(d *Drawer) {
 // settle decides the side the row is about to open on.
 func (d *Drawer) settle() {
 	p := d.panel
-	if !p.sideFixed && p.win != nil {
-		if r, ok := roomAround(p.win); ok {
-			p.side = d.roomiestIn(r)
-		}
+	r, known := Room{}, false
+	if p.win != nil {
+		r, known = roomAround(p.win)
+	}
+	if !p.sideFixed && known {
+		p.side = d.roomiestIn(r)
 	}
 	if s := p.possible(p.side); s != p.side {
 		p.side = s
+	}
+	// A column wider than the cards widens towards the room beside it: the
+	// window moves itself where it can and reads the room, and elsewhere
+	// widens leftwards only while the compositor holds its right edge.
+	p.widensLeft = p.edgeHeld
+	if p.selfMoving {
+		p.widensLeft = known && r.Right < r.Left
 	}
 }
 
@@ -1278,13 +1292,20 @@ func (p *Panel) extent() extent { return extent{p.drawersExtra(), p.drawersHeigh
 // for a row on the left, the height for a column above, and nothing
 // otherwise.
 func (p *Panel) lead(e extent) float32 {
-	switch p.side {
-	case Left:
-		return e.w
-	case Above:
-		return e.h
+	var v float32
+	if p.movesAcross() {
+		v += e.w
 	}
-	return 0
+	if p.side == Above {
+		v += e.h
+	}
+	return v
+}
+
+// movesAcross reports whether a change of the drawers' width moves the
+// window's left edge: a row on the left, or a column that widens leftwards.
+func (p *Panel) movesAcross() bool {
+	return p.side == Left || (p.side.Vertical() && p.widensLeft)
 }
 
 /*
@@ -1351,31 +1372,37 @@ func (p *Panel) reshape(before extent) {
 // shift moves the window's origin for drawers on the left whose width, or a
 // column above whose height, went from before to after.
 func (p *Panel) shift(before, after extent) {
-	if p.win == nil || p.lead(before) == p.lead(after) {
+	if p.win == nil {
 		return
 	}
+	var dx, dy float32
+	if p.movesAcross() {
+		dx = after.w - before.w
+	}
 	if p.side == Above {
-		if p.selfMoving {
-			cards := p.cardsSize().Height
-			moveWindowUp(p.win, cards+before.h, cards+after.h)
-			return
-		}
-		if !repoint(p.win, &p.pointer, 0, after.h-before.h) {
-			p.stale.DY += after.h - before.h
-		}
+		dy = after.h - before.h
+	}
+	if dx == 0 && dy == 0 {
 		return
 	}
 	if p.selfMoving {
-		moveWindowBy(p.win, p.asked+before.w, p.asked+after.w)
+		if dx != 0 {
+			moveWindowBy(p.win, p.asked+before.w, p.asked+after.w)
+		}
+		if dy != 0 {
+			cards := p.cardsSize().Height
+			moveWindowUp(p.win, cards+before.h, cards+after.h)
+		}
 		return
 	}
 	// The compositor moved the window, and the pointer was not told (quirk
-	// 48): the cards are now further from the window's left edge by this
-	// much, under a pointer Fyne believes is where it was. Fyne is told
+	// 48): the cards are now further from the window's left or top edge by
+	// this much, under a pointer Fyne believes is where it was. Fyne is told
 	// where it is; where it cannot be told, the next click is read with the
 	// difference added (Panel.tapped).
-	if !repoint(p.win, &p.pointer, after.w-before.w, 0) {
-		p.stale.DX += after.w - before.w
+	if !repoint(p.win, &p.pointer, dx, dy) {
+		p.stale.DX += dx
+		p.stale.DY += dy
 	}
 }
 

@@ -2,11 +2,19 @@
 
 **Issue**: [#266](https://github.com/ushineko/fynedesygn/issues/266)
 
-## Status: INCOMPLETE
+## Status: COMPLETE
 
 ## Executive Summary
 
-(Filled in before the PR.)
+A panel's drawers can stand in a column below or above the cards, chosen by
+the room above and below, as wide as the widest drawer and each its own fixed
+height; Fill reaches the top or bottom of the work area. The row beside the
+cards and its methods are unchanged. Tried through hayami on Plasma 6.8 and
+Windows 11, which found that a column must hold a corner, not an edge: Plasma
+keeps a window's centre as its height changes, and a column at the right edge
+widens leftwards. A reviewer should look first at `drawerLayout.column` and
+`Panel.shift` in `glance/drawer.go`, and `holdCornerScript` in
+`glance/kwin/corner.go`.
 
 ## Context
 
@@ -180,8 +188,10 @@ the horizontal path as it is.
       both edges of the screen; the window's place the same before and after
       opening drawers and closing them; the first build, which held an edge
       and not a corner, is the falsification (below).
-- [ ] Real window on Windows 11 (VM), through hayami: the same for `Above`
-      with the window moving itself; `RoomHere` reports four sides.
+- [x] Real window on Windows 11 (VM), through hayami: the same for `Above`
+      with the window moving itself, and a column of four filled to the top;
+      the column widened leftwards at the right edge, which only the room on
+      four sides (`roomAround`) can have told it.
 - [x] `docs/glance.md` and the example updated (R18, R19).
 
 ## Risks & Assumptions
@@ -235,6 +245,10 @@ with `spectacle`, clicks with `ydotool`.
   left the window at 361.3 by 717.3 throughout.
 - No put-back on the height axis was seen (Risks): no window came back at a
   height it had just left.
+- **On Windows 11**, through hayami at 150 %, the window moved itself for
+  a column above at the bottom right (3470,1524 to 3296,1210 and back), filled
+  a column of four to the top of the screen and put it back, and kept
+  100,100 for a column below at the top left.
 - **A click with the pointer already over a panel that has just started is
   not seen** until the pointer moves: Fyne has had no motion event. Not this
   spec's, and how a panel started under a still pointer has always been.

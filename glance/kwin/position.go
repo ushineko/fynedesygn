@@ -14,15 +14,28 @@ and started straight into a preferences page the compositor showed that
 window 140 ms before the panel, which is the order "the first window of the
 class" got wrong. The caption is the window's title, which a program sets
 and knows; an empty one keeps the old meaning for a program with one window.
+
+Untitled is the window of Class with no caption at all. A window docked to a
+screen edge is a layer surface (zwlr_layer_shell_v1), which has a namespace,
+read as its class, and no title: its caption is empty whatever the program
+calls it. Caption is not used when Untitled is set.
 */
 type Target struct {
-	Class   string
-	Caption string
+	Class    string
+	Caption  string
+	Untitled bool
 }
 
 // match is the JavaScript that declares the target and a matches(w) for it,
 // shared by every script here so they agree on what a window is.
 func (t Target) match() string {
+	if t.Untitled {
+		return fmt.Sprintf(`const target = { class: %q };
+function matches(w) {
+    return w.resourceClass == target.class && !w.caption;
+}
+`, t.Class)
+	}
 	return fmt.Sprintf(`const target = { class: %q, caption: %q };
 function matches(w) {
     return w.resourceClass == target.class &&

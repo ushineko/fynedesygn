@@ -174,6 +174,22 @@ func ReportRoomAroundScript(t Target, service, path, iface, method string) strin
 }
 
 /*
+ReportScreenScript is a KWin script that reports the name of the screen the
+target is on, its connector ("DP-2"), as one string. A Wayland client cannot
+read it, and a program that docks its window to a screen has to name one
+before the window is made.
+*/
+func ReportScreenScript(t Target, service, path, iface, method string) string {
+	return t.match() + fmt.Sprintf(`for (const w of workspace.windowList()) {
+    if (matches(w) && w.output) {
+        callDBus(%q, %q, %q, %q, w.output.name);
+        break;
+    }
+}
+`, service, path, iface, method)
+}
+
+/*
 YieldFocusScript is a KWin script that gives the keyboard back to the window
 a person was in before they clicked a glance panel (spec 068,
 glance.Drawer.SetYield).

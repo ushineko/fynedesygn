@@ -63,10 +63,14 @@ func main() {
 	hideFullscreen := flag.Bool("hide-fullscreen", false,
 		"hide while a full-screen window is in front on this monitor (Windows)")
 	drawerSide := flag.String("drawer", "auto",
-		"the side the drawer opens on: auto (where the screen has room), right or left")
+		"the side the drawer opens on: auto (beside, where the screen has room), right, left, "+
+			"vertical (above or below, where the screen has room), below or above (spec 089)")
 	edgeHeld := flag.Bool("drawer-edge-held", false,
 		"say the compositor holds the window's right edge (kwin.HoldRightEdgeScript is loaded), "+
 			"which a left drawer needs where a window cannot move itself")
+	bottomHeld := flag.Bool("drawer-bottom-held", false,
+		"say the compositor holds the window's bottom edge (kwin.HoldCornerScript is loaded), "+
+			"which drawers above the cards need where a window cannot move itself")
 	cornerHeld := flag.Bool("corner-held", false,
 		"say the compositor holds the window's bottom corner (kwin.HoldCornerScript is loaded), "+
 			"which tucking needs where a window cannot move itself")
@@ -90,14 +94,22 @@ func main() {
 	m.translucent = *translucent
 	m.withClock, m.withTunnels = *clock, *tunnels
 	w := m.build(a)
-	w.Panel().Drawer().SetEdgeHeld(*edgeHeld)
+	dr := w.Panel().Drawer()
+	dr.SetEdgeHeld(*edgeHeld)
+	dr.SetBottomHeld(*bottomHeld)
 	w.Panel().SetCornerHeld(*cornerHeld)
 	m.offerTuck()
 	switch *drawerSide {
 	case "left":
-		w.Panel().Drawer().SetSide(glance.Left)
+		dr.SetSide(glance.Left)
 	case "right":
-		w.Panel().Drawer().SetSide(glance.Right)
+		dr.SetSide(glance.Right)
+	case "vertical":
+		dr.SetAutoVertical()
+	case "below":
+		dr.SetSide(glance.Below)
+	case "above":
+		dr.SetSide(glance.Above)
 	}
 	w.SetHideForFullscreen(*hideFullscreen)
 	go m.poll()
@@ -315,9 +327,12 @@ func (m *monitor) menu() *fyne.Menu {
 	// The current value is ticked: a menu is read as often as it is used.
 	left := fyne.NewMenuItem("Drawer", nil)
 	left.ChildMenu = fyne.NewMenu("",
-		side("Where there is room", dr.Auto(), dr.SetAuto),
+		side("Beside, where there is room", dr.Auto() && !dr.AutoVertical(), dr.SetAuto),
 		side("Right", !dr.Auto() && dr.Side() == glance.Right, func() { dr.SetSide(glance.Right) }),
 		side("Left", !dr.Auto() && dr.Side() == glance.Left, func() { dr.SetSide(glance.Left) }),
+		side("Above or below, where there is room", dr.AutoVertical(), dr.SetAutoVertical),
+		side("Below", !dr.Auto() && dr.Side() == glance.Below, func() { dr.SetSide(glance.Below) }),
+		side("Above", !dr.Auto() && dr.Side() == glance.Above, func() { dr.SetSide(glance.Above) }),
 	)
 
 	return fyne.NewMenu("",

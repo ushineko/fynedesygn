@@ -1074,7 +1074,10 @@ program opens it.
 - **The drawer has the height of the card stack and never sets it.** The
   window stays the height of its cards. `Drawer.Fit` returns the number of
   lines that fit, and the program draws that number. A list does not scroll.
-  A breakdown can: see [Content that scrolls](#content-that-scrolls).
+  A breakdown can: see [Content that scrolls](#content-that-scrolls). In a
+  column above or below the cards the drawer has a fixed height of its own
+  instead, and still nothing it shows sets the height: see
+  [A column above or below](#a-column-above-or-below).
 - **The drawer has the surface of a card**: the same fill, border, radius and
   margins, `CardGap` away from the cards. Its width is `DrawerWidthInEms`
   text sizes, in the face of the panel, unless the program sets another.
@@ -1336,6 +1339,48 @@ room as `Fits` takes it; `Panel.FillHere` reads the room itself where it can
   program says when, because the program is what asks the compositor
   whether the row is at its limit. Where nothing can read the room there is
   no edge to fill to, and the button should not be offered.
+
+### A column above or below
+
+A panel that runs down one side of the screen has no room beside it. Its
+drawers can stand in a column instead (spec 089): **`Below`** the cards, or
+**`Above`** them. `Side.Vertical` says which axis a side is on.
+
+- **`Drawer.SetAutoVertical`** chooses above or below by the room on the
+  screen at each first opening, as `SetAuto` chooses right or left: below
+  when a drawer fits there, above when it fits only there, otherwise the
+  side with more room. `Drawer.AutoVertical` tells the two automatic choices
+  apart. `SetSide` names any of the four sides and keeps it.
+- **The room is a `Room`**: the room to the left, right, above and below the
+  window. `Drawer.ChooseIn`, `Panel.FitsIn`, `Panel.RoomIn` and
+  `Panel.FillIn` take it. The two-number methods (`Choose`, `Fits`, `Room`,
+  `Fill`) are these with the room beside the window only, and mean what they
+  did. On Plasma `kwin.ReportRoomAroundScript` reports all four sides; it is
+  a script of its own because the method a program exports for
+  `ReportRoomScript` takes two numbers.
+- **The column is one width.** The window is as wide as the widest of the
+  cards and the open drawers, and the cards and every drawer are drawn at
+  that width. Closing the widest drawer narrows the window back in the same
+  resize. `CardsSize` is still the cards' own size.
+- **Each drawer has a fixed height**, `DrawerHeightInEms` text sizes unless
+  the program sets another with `Drawer.SetHeightInEms`. The height follows
+  the width's rule: it is the program's, set when the drawer opens or is
+  given a new subject, never on a reading. `Fit` and `Available` answer for
+  it, and a list is cut to it.
+- **The cards do not move on the screen.** Below, the window keeps its top
+  edge and grows downwards. Above, it keeps its bottom edge, so it moves up
+  as it grows: on Windows the window moves itself; on Plasma
+  `kwin.HoldCornerScript` with the left corner holds the bottom-left corner
+  while it is loaded, and the program then calls `Drawer.SetBottomHeld(true)`.
+  **A column that cannot grow upwards opens below.**
+- **Fill** makes every drawer in the column the same number of device pixels
+  taller until the window reaches the top or bottom of the work area, as it
+  widens a row.
+- **Changing the axis with drawers open** turns the row into a column, or
+  back, in one resize; the drawers stay open and a fill ends.
+- **Tucking** with a column open takes the corner on the side with less
+  room, the screen's edge the panel stands against, as a panel with no
+  drawer open does.
 
 ## A panel that tucks into its corner
 

@@ -281,6 +281,19 @@ MIT. See [LICENSE](LICENSE).
 
 ## Changelog
 
+### Unreleased
+
+- **Added**: drawers in a column above or below the cards (spec 089,
+  [#266](https://github.com/ushineko/fynedesygn/issues/266)). `Side` gains
+  `Below` and `Above`; `Drawer.SetAutoVertical` chooses between them by the
+  room on the screen, and `ChooseIn`, `FitsIn`, `RoomIn` and `FillIn` take a
+  `Room` of all four sides. The column is as wide as its widest drawer, each
+  drawer a fixed height (`DrawerHeightInEms`, `Drawer.SetHeightInEms`), and
+  `Above` keeps the cards in place by moving the window on Windows and by
+  `kwin.HoldCornerScript` with `Drawer.SetBottomHeld` on Plasma.
+  `kwin.ReportRoomAroundScript` reports the four sides. The row beside the
+  cards and its methods are unchanged. For hayami's side-of-the-screen panel.
+
 ### 0.1.126 (2026-11-22)
 
 - **Added**: a card's heading can be drawn at a theme size of its own, and a

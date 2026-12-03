@@ -79,6 +79,9 @@ func main() {
 		"put five tunnels under Bandwidth, scrolled three at a time over a plot (spec 086)")
 	strip := flag.Float64("strip", 0,
 		"lay the drawers out as in a docked panel's strip this long, from the cards' start (spec 090)")
+	dock := flag.String("dock", "",
+		"dock to the left, right, top or bottom edge of the screen (Windows, spec 091)")
+	gap := flag.Float64("gap", 0, "the gap a docked window keeps from the work area's edge")
 	flag.Parse()
 
 	if *show || *install || *remove {
@@ -115,8 +118,28 @@ func main() {
 	}
 	w.Panel().SetStrip(float32(*strip))
 	w.SetHideForFullscreen(*hideFullscreen)
+	dockAt(w, *dock, float32(*gap))
 	go m.poll()
 	w.ShowAndRun()
+}
+
+// dockAt docks the window, its drawers going along the edge.
+func dockAt(w *glance.Window, edge string, gap float32) {
+	at, ok := map[string]glance.Edge{
+		"left": glance.EdgeLeft, "right": glance.EdgeRight, "top": glance.EdgeTop, "bottom": glance.EdgeBottom,
+	}[edge]
+	if !ok {
+		return
+	}
+	if !w.Dock(glance.Docking{Edge: at, Gap: gap}) {
+		fmt.Fprintln(os.Stderr, "this system does not dock a window here; it floats")
+		return
+	}
+	side := glance.Below
+	if at == glance.EdgeTop || at == glance.EdgeBottom {
+		side = glance.Right
+	}
+	w.Panel().Drawer().SetSide(side)
 }
 
 // rule is the window rule this program offers. Opacity is here and not in the

@@ -63,7 +63,8 @@ func nudge(win fyne.Window, dx, dy int32) {
 }
 
 // roomAround is the room between the window and each edge of its monitor's
-// work area, the taskbar left out, in Fyne's units.
+// work area, the taskbar left out, in Fyne's units. A docked window's own
+// strip is room it has.
 func roomAround(win fyne.Window) (Room, bool) {
 	hwnd, scale := hwndOf(win), win.Canvas().Scale()
 	if hwnd == 0 || scale == 0 {
@@ -79,6 +80,9 @@ func roomAround(win fyne.Window) (Room, bool) {
 		return Room{}, false
 	}
 	w := info.work
+	if b := docks[hwnd]; b != nil && b.placed {
+		w = joined(w, b.strip)
+	}
 	return Room{
 		Left:  float32(r.left-w.left) / scale,
 		Right: float32(w.right-r.right) / scale,

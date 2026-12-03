@@ -18,6 +18,10 @@ import (
 // they run only when asked: they move the mouse on the desk they run on.
 const realWindowEnv = "FYNEDESYGN_WINDOW_TEST"
 
+// glanceMonitorEnv names a glance-monitor already built, for a machine with
+// no Go on it.
+const glanceMonitorEnv = "FYNEDESYGN_GLANCE_MONITOR"
+
 var (
 	rwUser32                 = syscall.NewLazyDLL("user32.dll")
 	rwEnumWindows            = rwUser32.NewProc("EnumWindows")
@@ -131,11 +135,15 @@ func runGlanceMonitor(t *testing.T, args ...string) uintptr {
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "glance-monitor.exe")
 	_, file, _, _ := runtime.Caller(0)
-	build := exec.CommandContext(t.Context(), "go", "build", "-o", bin, "./examples/glance-monitor")
-	build.Dir = filepath.Join(filepath.Dir(file), "..")
-	build.Env = append(os.Environ(), "CGO_ENABLED=1")
-	out, err := build.CombinedOutput()
-	require.NoError(t, err, "%s", out)
+	if built := os.Getenv(glanceMonitorEnv); built != "" {
+		bin = built
+	} else {
+		build := exec.CommandContext(t.Context(), "go", "build", "-o", bin, "./examples/glance-monitor")
+		build.Dir = filepath.Join(filepath.Dir(file), "..")
+		build.Env = append(os.Environ(), "CGO_ENABLED=1")
+		out, err := build.CombinedOutput()
+		require.NoError(t, err, "%s", out)
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cmd := exec.CommandContext(ctx, bin, args...)

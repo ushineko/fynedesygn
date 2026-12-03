@@ -83,6 +83,10 @@ type Panel struct {
 	fillable   bool
 	fillToggle func()
 
+	// strip is the length of the strip a docked panel's drawers share; 0 for
+	// a floating panel. See SetStrip.
+	strip float32
+
 	// tuck is the square the panel tucks into and the glyph that asks for
 	// it (spec 081). See Tuck.
 	tuck tucking
@@ -515,6 +519,13 @@ func (p *Panel) resize(fit bool) {
 		p.endFill()
 		extra = p.drawersExtra()
 		defer p.placeFill()
+	}
+	// A strip is shared out again for the cards as they are now.
+	if p.side.Vertical() {
+		p.share(want.Height)
+	} else {
+		p.share(want.Width)
+		extra = p.drawersExtra()
 	}
 	// A column is as wide as the cards or its widest drawer (spec 089), so
 	// what it adds follows the cards' width as it is now.

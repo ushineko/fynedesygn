@@ -2,7 +2,7 @@
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/ushineko/fynedesygn.svg)](https://pkg.go.dev/github.com/ushineko/fynedesygn)
 
-**Version**: 0.1.127
+**Version**: 0.1.128
 
 A design system and wrapper library for building desktop user interfaces with
 [Fyne](https://fyne.io) in Go. It is the maintained home of the Fyne design
@@ -104,7 +104,7 @@ Each example is a complete program with a headless test, in `examples/`, on
 | `transfer` | A job that measures, run through `PerformCancellable`, giving the busy popup a real value with `BusyProgress`: the bar fills with the bytes copied. |
 | `job-runner` | A `steps.List` beside a `logpane.Pane`, a job run through `PerformCancellable` that advances steps and logs, and one banner for the result. |
 | `document-viewer` | `markdown.Section` over an embedded guide with a mermaid diagram rendered by `go generate`. |
-| `glance-monitor` | Not a shell program: a `glance` panel of four cards — peripherals, bandwidth, a two-trace sparkline over thermals, and two quota meters — with a context menu for its settings, a drawer of processes that a click on a card opens and `f` filters, with a switch between the thermal card's two lists and a scrolling drawer of quotas on the usage card, and the KDE window rule offered behind `-kwin`. `-clock` adds a card whose heading is a clock, `-tunnels` a run of rows that scrolls in the bandwidth card. |
+| `glance-monitor` | Not a shell program: a `glance` panel of four cards — peripherals, bandwidth, a two-trace sparkline over thermals, and two quota meters — with a context menu for its settings, a drawer of processes that a click on a card opens and `f` filters, with a switch between the thermal card's two lists and a scrolling drawer of quotas on the usage card, and the KDE window rule offered behind `-kwin`. `-clock` adds a card whose heading is a clock, `-tunnels` a run of rows that scrolls in the bandwidth card, and `-strip` lays the drawers out as a docked panel's. |
 | `installer-wizard` | Not a shell program: a `wizard` through every standard page, installing nothing, with a fake job slow enough to cancel and `-fail` to make it fail at its third step. |
 
 The `transfer` example, mid-copy: the busy popup with a real value, in the dark and the light scheme.
@@ -280,6 +280,19 @@ Work is specified in `specs/` and follows the conventions in
 MIT. See [LICENSE](LICENSE).
 
 ## Changelog
+
+### 0.1.128 (2026-12-02)
+
+- **Added**: a docked panel's drawers share its strip (spec 090,
+  [#268](https://github.com/ushineko/fynedesygn/issues/268)).
+  `Panel.SetStrip` gives the length of the strip a panel is docked in, and the
+  open drawers reach its end: a column in equal parts, a row each wider by the
+  same. `Drawer.SetShare` gives a drawer that is read whole a height of its
+  own, and `Drawer.ContentHeightInEms` is its content's. `kwin.Target` gains
+  `Untitled`, for a layer surface, which has no caption, and
+  `kwin.ReportScreenScript` reports the screen a window is on.
+  `examples/glance-monitor` takes `-strip`. A floating panel is unchanged. For
+  hayami's docked panel.
 
 ### 0.1.127 (2026-12-01)
 

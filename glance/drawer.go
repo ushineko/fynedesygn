@@ -87,6 +87,8 @@ type Drawer struct {
 	// ems is the drawer's own width in text sizes (SetWidthInEms), and
 	// hems its height in a column (SetHeightInEms).
 	ems, hems float32
+	// fixed is whether it keeps its height in a strip (SetShare).
+	fixed bool
 
 	// yield gives the keyboard back where the window cannot. See SetYield.
 	yield func()
@@ -410,10 +412,15 @@ func (d *Drawer) Available() fyne.Size {
 		width = max(p.CardsSize().Width, p.columnWidth(), d.width())
 		height = d.shownDown()
 	}
-	// The heading's height, not its title's: a button in the heading is
-	// taller than the title, and the content is laid out under it.
-	height -= d.padTop() + d.padBottom() + d.titled.MinSize().Height + d.size(theme.SizeNamePadding)
-	return fyne.NewSize(width-2*d.padH(), max(0, height))
+	return fyne.NewSize(width-2*d.padH(), max(0, height-d.frameHeight()))
+}
+
+// frameHeight is what the drawer's height has that its content's does not:
+// its margins, its heading and the space under it. The heading's height, not
+// its title's: a button in the heading is taller than the title, and the
+// content is laid out under it.
+func (d *Drawer) frameHeight() float32 {
+	return d.padTop() + d.padBottom() + d.titled.MinSize().Height + d.size(theme.SizeNamePadding)
 }
 
 // Margins is how much wider the drawer is than its Available: its margins on
@@ -1155,6 +1162,11 @@ func (p *Panel) FitsIn(r Room) bool {
 		return true
 	}
 	if p.side.Vertical() {
+		// In a strip the drawers make room for another: it fits while an
+		// equal part for each is still a drawer's usual height.
+		if n := float32(len(p.row) + 1); p.strip > 0 {
+			return (p.strip-p.cardsSize().Height)/n-p.gap() >= p.textSize()*DrawerHeightInEms
+		}
 		return p.RoomIn(r) >= DrawerHeightInEms
 	}
 	return p.RoomIn(r) >= DrawerWidthInEms
@@ -1350,6 +1362,7 @@ Resize measures the cards as they are, which is at the width they have had
 all along, and Fyne lays the body out at the new size.
 */
 func (p *Panel) reshape(before extent) {
+	p.share(p.cardsSize().Height)
 	after := p.extent()
 	if p.win == nil || p.tuck.tucked {
 		// Tucked, the drawers change out of sight and the window stays the

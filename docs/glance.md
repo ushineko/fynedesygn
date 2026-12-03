@@ -1389,6 +1389,36 @@ drawers can stand in a column instead (spec 089): **`Below`** the cards, or
   room, the screen's edge the panel stands against, as a panel with no
   drawer open does.
 
+### A panel docked in a strip
+
+A panel docked to an edge of the screen has a strip of it to itself, and its
+drawers use the whole of it (spec 090). Docking the window is the program's:
+on Wayland it is a layer surface, which Fyne does not make. The library lays
+out what is in it.
+
+- **`Panel.SetStrip(length)`** says how long the strip is, from the cards'
+  start to the far end. The open drawers then reach its end, always and with
+  no press, and share it again as one opens, closes or the cards change. Zero
+  is a floating panel. Do not offer Fill in a strip.
+- **Down a side** (`Below`), each drawer takes an equal part of the height.
+  `Drawer.SetShare(false, ems)` gives one a height of its own, for a
+  breakdown that is read whole: it takes that, or an equal part where that is
+  less, and the others share the rest. `Drawer.ContentHeightInEms` is the
+  height that shows all of its content.
+- **Never call `SetShare` on a reading.** A list whose lines come and go, sized
+  to its content, moves every drawer each time it is read. Give a height of its
+  own only to content that keeps its shape.
+- **Along the top or bottom** (`Right`), every drawer is wider by the same, as
+  Fill makes them, and the panel is no taller than its cards.
+- **`FitsIn` and `RoomIn` answer for the strip**, not for the room beyond the
+  window, which is nothing once the drawers reach the end.
+- **The compositor scripts need another target.** A docked window has no
+  caption and KWin gives it the name of the program's file as its class:
+  `kwin.Target{Class: name, Untitled: true}`. The scripts that hold an edge or
+  a corner are not needed, because the compositor keeps a docked window in its
+  corner. `kwin.ReportScreenScript` says which screen a window is on, for a
+  program that docks its panel where it already is.
+
 ## A panel that tucks into its corner
 
 A glance panel stays on top, and sometimes it is on top of the work. Tucked

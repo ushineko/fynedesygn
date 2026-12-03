@@ -77,6 +77,8 @@ func main() {
 	clock := flag.Bool("clock", false, "put a clock with no title at the top (spec 086)")
 	tunnels := flag.Bool("tunnels", false,
 		"put five tunnels under Bandwidth, scrolled three at a time over a plot (spec 086)")
+	strip := flag.Float64("strip", 0,
+		"lay the drawers out as in a docked panel's strip this long, from the cards' start (spec 090)")
 	flag.Parse()
 
 	if *show || *install || *remove {
@@ -111,6 +113,7 @@ func main() {
 	case "above":
 		dr.SetSide(glance.Above)
 	}
+	w.Panel().SetStrip(float32(*strip))
 	w.SetHideForFullscreen(*hideFullscreen)
 	go m.poll()
 	w.ShowAndRun()

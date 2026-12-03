@@ -16,9 +16,10 @@ class" got wrong. The caption is the window's title, which a program sets
 and knows; an empty one keeps the old meaning for a program with one window.
 
 Untitled is the window of Class with no caption at all. A window docked to a
-screen edge is a layer surface (zwlr_layer_shell_v1), which has a namespace,
-read as its class, and no title: its caption is empty whatever the program
-calls it. Caption is not used when Untitled is set.
+screen edge is a layer surface (zwlr_layer_shell_v1), which has no title: its
+caption is empty whatever the program calls it. Its class is not the app ID
+either. KWin gives it the name of the program's file (Plasma 6.8), so Class is
+that. Caption is not used when Untitled is set.
 */
 type Target struct {
 	Class    string

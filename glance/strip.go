@@ -13,8 +13,8 @@ is less. In a row, along the top or bottom, every drawer is made wider by the
 same, as Fill makes it.
 
 The shares are worked out in device pixels and drawn as filled drawers are
-(Fill), and are worked out again whenever the cards or the drawers change, so
-they never run past the strip.
+(Fill), and are worked out again whenever the cards or the drawers change
+(spec 090).
 */
 
 /*

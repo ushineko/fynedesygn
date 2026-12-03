@@ -116,6 +116,9 @@ type Window struct {
 	translucent bool
 
 	fullscreen fullscreenWatch
+
+	// docking is where Dock asked for the window, nil for one that floats.
+	docking *Docking
 }
 
 // NewWindow builds the window and its panel. The window is not shown; add
@@ -248,6 +251,10 @@ func (w *Window) Translucent() bool { return w.translucent }
 func (w *Window) ShowAndRun() {
 	w.panel.Resize()
 	if !w.wanted {
+		if w.docking != nil {
+			// Queued, as below: the window is there once the loop runs.
+			go fyne.Do(func() { startDock(w) })
+		}
 		w.win.ShowAndRun()
 		return
 	}
@@ -284,6 +291,8 @@ func (w *Window) ShowAndRun() {
 			// unnecessary.
 		}
 		w.win.Show()
+		// Before the first frame, so the window is not seen anywhere else.
+		startDock(w)
 
 		// The theme goes on after Show and not before it (quirk 43). On
 		// Windows a theme change asks every window for its native handle, and

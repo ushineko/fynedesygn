@@ -1392,9 +1392,10 @@ drawers can stand in a column instead (spec 089): **`Below`** the cards, or
 ### A panel docked in a strip
 
 A panel docked to an edge of the screen has a strip of it to itself, and its
-drawers use the whole of it (spec 090). Docking the window is the program's:
-on Wayland it is a layer surface, which Fyne does not make. The library lays
-out what is in it.
+drawers use the whole of it (spec 090). On Windows the library docks the
+window too (`Window.Dock`, below). On Wayland docking it is the program's: the
+window is a layer surface, which Fyne does not make, and the library lays out
+what is in it.
 
 - **`Panel.SetStrip(length)`** says how long the strip is, from the cards'
   start to the far end. The open drawers then reach its end, always and with
@@ -1412,7 +1413,14 @@ out what is in it.
   Fill makes them, and the panel is no taller than its cards.
 - **`FitsIn` and `RoomIn` answer for the strip**, not for the room beyond the
   window, which is nothing once the drawers reach the end.
-- **The compositor scripts need another target.** A docked window has no
+- **`Window.Dock` docks the window on Windows** (spec 091), and `CanDock` says
+  whether this system does. Call it before the window is shown, with the edge,
+  a gap and the screen's name. The strip is as deep as the window and follows
+  it, the window stays in its corner, and the panel is given the strip's
+  length, so do not call `SetStrip` as well; `Docking.OnStrip` is told when it
+  changes. `Window.ScreenName` names the screen a window is on. Keep the name,
+  and a screen that has been away is docked on again when it returns.
+- **The compositor scripts need another target on Plasma.** A docked window has no
   caption and KWin gives it the name of the program's file as its class:
   `kwin.Target{Class: name, Untitled: true}`. The scripts that hold an edge or
   a corner are not needed, because the compositor keeps a docked window in its

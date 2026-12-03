@@ -118,6 +118,11 @@ func snapWindowProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 		snapMoving(hwnd, (*edges)(unsafe.Add(nil, lparam)))
 	}
 	ret, _, _ := callWindowProc.Call(prev, hwnd, msg, wparam, lparam)
+	if b := docks[hwnd]; b != nil {
+		// After the window's own procedure: a docked window's place is the
+		// last word (spec 091).
+		b.after(msg, wparam, lparam)
+	}
 	if msg == wmMoving {
 		// The message was handled: the rectangle says where to go.
 		return 1

@@ -281,6 +281,18 @@ MIT. See [LICENSE](LICENSE).
 
 ## Changelog
 
+### Unreleased
+
+- **Added**: a glance window docks to an edge of the screen on Windows (spec
+  091, [#270](https://github.com/ushineko/fynedesygn/issues/270)).
+  `Window.Dock` takes the edge, a gap and a screen: maximized windows fit
+  beside the window and make room as it grows, its drawers fill the edge, and
+  nothing moves it out of its corner. `CanDock` says whether this system docks,
+  and `Window.ScreenName` names the screen a window is on.
+  `examples/glance-monitor` takes `-dock` and `-gap`. Elsewhere `Dock` reports
+  false, and a window that is not docked is unchanged. For hayami's docked
+  panel.
+
 ### 0.1.128 (2026-12-02)
 
 - **Added**: a docked panel's drawers share its strip (spec 090,

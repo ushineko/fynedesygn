@@ -68,6 +68,9 @@ func beginMove(c *menuCatcher) {
 	win := c.owner.win
 	pressAt, pressed := presses[c]
 	delete(presses, c)
+	if docks[hwndOf(win)] != nil {
+		return // docked, it stays where it is
+	}
 	if hwnd := hwndOf(win); hwnd != 0 && pressed {
 		var now point
 		var r edges

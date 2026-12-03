@@ -85,9 +85,6 @@ func (l *cardsLayout) columns(width float32, cards int) int {
 	if l.panel == nil || l.panel.arrangement != Grid || cards == 0 {
 		return 1
 	}
-	if l.panel.columns > 0 {
-		return min(l.panel.columns, cards)
-	}
 	gap, minCard := l.gap(), l.minCard()
 	n := int((width + gap) / (minCard + gap))
 	return max(1, min(n, cards))
@@ -164,7 +161,7 @@ func (l *cardsLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
 		return fyne.Size{}
 	}
 
-	cols, rows := l.shape(l.width, len(shown))
+	_, rows := l.shape(l.width, len(shown))
 	gap := l.gap()
 
 	widest, tallest := float32(0), float32(0)
@@ -179,11 +176,6 @@ func (l *cardsLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
 			widest = max(widest, o.MinSize().Width)
 		}
 		tallest = max(tallest, height)
-	}
-	// Columns that were asked for are the window's width to have
-	// (SetColumns).
-	if l.panel != nil && l.panel.columns > 0 && l.panel.arrangement == Grid {
-		widest = l.columnWidth(shown)*float32(cols) + gap*float32(cols-1)
 	}
 	return fyne.NewSize(widest, tallest)
 }

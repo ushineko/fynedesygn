@@ -1,33 +1,27 @@
 package glance
 
-import (
-	"math"
-
-	"fyne.io/fyne/v2"
-)
+import "math"
 
 /*
 A panel docked to an edge has a strip of the screen to itself, and its
 drawers use the whole of it.
 
-Down a side, the cards stand at the strip's start and the column of drawers
-shares what is left (SetStrip): a drawer that shows a list grows, and one
-that is read whole is as tall as its content, or an equal share when that is
-less. Along the top or bottom the cards stand side by side in a number of
-columns the program gives (SetColumns), with the drawers beyond them.
+The cards stand at the strip's start and the drawers share what is left
+(SetStrip). In a column, down a side, a drawer that shows a list grows, and
+one that is read whole is as tall as its content, or an equal share when that
+is less. In a row, along the top or bottom, every drawer is made wider by the
+same, as Fill makes it.
 
-The shares are worked out in device pixels and drawn as a filled column's
-are (Fill), and are worked out again whenever the cards or the column change,
-so the column never runs past the strip.
+The shares are worked out in device pixels and drawn as filled drawers are
+(Fill), and are worked out again whenever the cards or the drawers change, so
+they never run past the strip.
 */
 
 /*
 SetStrip gives the panel the length of the strip it is docked in, from the
-cards' start to the far end, in Fyne's units, and shares it among the drawers
-of a column below or above the cards. Zero is no strip: every drawer is its
-own height, as in a floating panel.
-
-It has no effect on drawers beside the cards.
+cards' start to the far end, in Fyne's units, and shares it among the open
+drawers: its height for a column, its width for a row. Zero is no strip:
+every drawer is its own size, as in a floating panel.
 */
 func (p *Panel) SetStrip(length float32) {
 	length = max(0, length)
@@ -76,11 +70,35 @@ func (d *Drawer) ContentHeightInEms() float32 {
 	return (d.bodied.MinSize().Height + d.frameHeight()) / d.textSize()
 }
 
-// share fills the strip with the open drawers, under cards that tall. It
-// changes nothing without a strip, a column and an open drawer.
+// along is the cards' length along a strip: their height for a column, their
+// width for a row.
+func (p *Panel) along() float32 {
+	if p.side.Vertical() {
+		return p.cardsSize().Height
+	}
+	return p.CardsSize().Width
+}
+
+// share fills the strip with the open drawers, beside cards that long along
+// it. It changes nothing without a strip and an open drawer.
 func (p *Panel) share(cards float32) {
 	n := len(p.row)
-	if p.strip <= 0 || !p.side.Vertical() || n == 0 {
+	if p.strip <= 0 || n == 0 {
+		return
+	}
+	if !p.side.Vertical() {
+		own := make([]float32, n)
+		for i, d := range p.row {
+			own[i] = d.width()
+		}
+		extra := p.ownExtra()
+		room := p.strip - cards - extra
+		f, ok := planFill(p.scale(), cards, extra, p.gap(), room, own)
+		if !ok {
+			p.endFill()
+			return
+		}
+		p.fill, p.filled, p.fillCards = f, true, cards
 		return
 	}
 	own, fixed := make([]float32, n), make([]bool, n)
@@ -157,42 +175,4 @@ func planShare(scale, cards, gap, strip float32, own []float32, fixed []bool) (f
 	}
 	f.window = f.cards + n*f.gap + f.drawers
 	return f, true
-}
-
-/*
-SetColumns stands the cards of a Grid in n columns whatever the window's
-width, and makes the window as wide as they need: a panel along the top or
-bottom of a screen. Zero goes back to as many columns as the width fits.
-
-Never more columns than there are cards, and none is left empty, so the
-cards may stand in fewer.
-*/
-func (p *Panel) SetColumns(n int) {
-	n = max(0, n)
-	if p.columns == n {
-		return
-	}
-	p.columns = n
-	p.stack.Refresh()
-	if p.win != nil {
-		p.Resize()
-	}
-}
-
-// ColumnsIn is how many columns of cards stand in a width and leave a drawer
-// of the usual width room beside them: at least one.
-func (p *Panel) ColumnsIn(width float32) int {
-	gap := p.gap()
-	room := width - p.textSize()*DrawerWidthInEms - gap
-	return max(1, int((room+gap)/(p.layout.columnWidth(visible(p.stack.Objects))+gap)))
-}
-
-// columnWidth is the width of one of SetColumns's columns: the widest card's
-// least, and no less than the grid's own or the panel's floor.
-func (l *cardsLayout) columnWidth(shown []fyne.CanvasObject) float32 {
-	w := max(l.minCard(), l.panel.minWidth)
-	for _, o := range shown {
-		w = max(w, o.MinSize().Width)
-	}
-	return w
 }

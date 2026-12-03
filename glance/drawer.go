@@ -1189,6 +1189,11 @@ func (p *Panel) Room(left, right float32) float32 {
 // is the tallest drawer that fits on its side, or with none open on the
 // larger of above and below.
 func (p *Panel) RoomIn(r Room) float32 {
+	// In a strip it is what drawers of their own width would leave, whatever
+	// they have been filled to.
+	if p.strip > 0 && !p.side.Vertical() {
+		return (p.strip - p.CardsSize().Width - p.ownExtra() - p.gap()) / p.textSize()
+	}
 	room := r.Right
 	switch {
 	case p.side.Vertical() && len(p.row) == 0:
@@ -1362,7 +1367,7 @@ Resize measures the cards as they are, which is at the width they have had
 all along, and Fyne lays the body out at the new size.
 */
 func (p *Panel) reshape(before extent) {
-	p.share(p.cardsSize().Height)
+	p.share(p.along())
 	after := p.extent()
 	if p.win == nil || p.tuck.tucked {
 		// Tucked, the drawers change out of sight and the window stays the

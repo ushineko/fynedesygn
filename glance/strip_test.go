@@ -83,30 +83,40 @@ func TestAnotherDrawerFitsWhileTheStripHasAPartForIt(t *testing.T) {
 	assert.False(t, p.FitsIn(glance.Room{Below: 5000}))
 }
 
-// Beside the cards a strip changes nothing.
-func TestAStripIsForAColumn(t *testing.T) {
-	w, _ := stripWindow(t, 1500)
+// A row fills the strip's width and leaves the panel's height alone; another
+// drawer fits while it would still have its usual width.
+func TestARowFillsItsStrip(t *testing.T) {
+	w, _, _ := sideWindow(t, glance.Right)
 	p := w.Panel()
-	p.Drawer().SetSide(glance.Right)
-	before := w.Window().Canvas().Size().Height
-	p.Drawer().SetOpen(true)
-	assert.InDelta(t, before, w.Window().Canvas().Size().Height, 1)
-}
+	closed := w.Window().Canvas().Size()
+	first, second := p.Drawer(), p.AddDrawer()
+	usual := first.Reach()
+	length := closed.Width + 2*usual + 100
+	p.SetStrip(length)
+	size := func() (float32, float32) {
+		s := w.Window().Canvas().Size()
+		return s.Width, s.Height
+	}
 
-// A panel along the top or bottom stands its cards in the columns it is
-// given, and its window is as wide as they need.
-func TestColumnsThatAreAskedForSetTheWidth(t *testing.T) {
-	w, width, _ := sideWindow(t, glance.Right)
-	p := w.Panel()
-	p.SetArrangement(glance.Grid)
-	cards := p.Drawn()
-	require.Greater(t, cards, 1, "the window needs several cards")
+	first.SetOpen(true)
+	width, height := size()
+	assert.InDelta(t, length, width, 1)
+	assert.InDelta(t, closed.Height, height, 1)
+	assert.InDelta(t, closed.Width, p.CardsSize().Width, 1, "the cards took some of it")
+	assert.True(t, p.FitsIn(glance.Room{}), "the row reaches the end, and shares")
 
-	p.SetColumns(cards)
-	wide := w.Window().Canvas().Size().Width
-	assert.Greater(t, wide, width*float32(cards)*0.9)
-	assert.Equal(t, cards, columnsOf(p))
+	second.SetOpen(true)
+	width, _ = size()
+	assert.InDelta(t, length, width, 1)
+	assert.InDelta(t, first.Frame().Size().Width, second.Frame().Size().Width, 1)
+	assert.False(t, p.FitsIn(glance.Room{Right: 5000}))
 
-	assert.Equal(t, 1, p.ColumnsIn(0), "never none")
-	assert.Greater(t, p.ColumnsIn(4*wide), p.ColumnsIn(wide))
+	// A reading resizes the panel and changes nothing.
+	p.Resize()
+	width, _ = size()
+	assert.InDelta(t, length, width, 1)
+
+	p.CloseDrawers()
+	width, _ = size()
+	assert.InDelta(t, closed.Width, width, 1)
 }

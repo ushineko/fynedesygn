@@ -29,6 +29,10 @@ this window messages meanwhile, and that must not happen inside a resize.
 
 **A hidden window keeps its strip.** The full-screen watch hides the window
 and the AppBar stays, so maximized windows do not move.
+
+**A docked window does not stay minimised.** Windows 11 minimises the windows
+of a screen that goes away, and a minimised one held an empty strip on the
+screen that was left, as wide as a minimised window is.
 */
 
 // dockSupported is true: the shell docks a window that registers as an
@@ -41,6 +45,7 @@ var (
 	registerWindowMessage = user32.NewProc("RegisterWindowMessageW")
 	enumDisplayMonitors   = user32.NewProc("EnumDisplayMonitors")
 	enumDisplayDevices    = user32.NewProc("EnumDisplayDevicesW")
+	showWindow            = user32.NewProc("ShowWindow")
 )
 
 const (
@@ -177,6 +182,9 @@ func (b *appBar) settle() {
 			return // no shell yet: its taskbar announces itself (TaskbarCreated)
 		}
 	}
+	if !b.restored() {
+		return
+	}
 	on, ok := b.display()
 	var r edges
 	if got, _, _ := getWindowRect.Call(b.hwnd, uintptr(unsafe.Pointer(&r))); !ok || got == 0 {
@@ -201,6 +209,23 @@ func (b *appBar) settle() {
 	}
 	b.stand()
 	b.tell(scale)
+}
+
+// restored takes the window out of its minimised state, and is whether it can
+// be measured. One that is hidden too is left so, since showing it is the
+// full-screen watch's to do, and that restores it: it has no size until then,
+// so its strip is set again when it has one.
+func (b *appBar) restored() bool {
+	if iconic, _, _ := isIconic.Call(b.hwnd); iconic == 0 {
+		return true
+	}
+	b.width, b.height = 0, 0
+	if visible, _, _ := isWindowVisible.Call(b.hwnd); visible == 0 {
+		return false
+	}
+	_, _, _ = showWindow.Call(b.hwnd, swShowNoActivate)
+	iconic, _, _ := isIconic.Call(b.hwnd)
+	return iconic == 0
 }
 
 // stand puts the window in its corner; hold gives the place. A minimised one

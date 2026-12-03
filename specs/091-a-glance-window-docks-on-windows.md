@@ -2,10 +2,7 @@
 
 **Issue**: [#270](https://github.com/ushineko/fynedesygn/issues/270)
 
-## Status: INCOMPLETE
-
-Built, and checked on one screen. The criterion on a second screen and on a
-change of the screens is open.
+## Status: COMPLETE
 
 ## Executive Summary
 
@@ -54,6 +51,9 @@ them. The spike's window ended beside its strip.
 - R8 **Closing or killing it gives the strip back.** A new taskbar is registered
   with again.
 - R9 A window that is not docked is unchanged, on every platform.
+- R10 **It does not stay minimised.** Windows 11 minimises the windows of a screen
+  that goes away; the window is restored and docks on the screen it falls back
+  to.
 
 ## Acceptance Criteria
 
@@ -75,15 +75,18 @@ them. The spike's window ended beside its strip.
       (`TestAKilledDockedWindowGivesItsStripBackOnWindows`).
 - [x] Through hayami on Windows 11: drawers fill each edge, a gap of 8, and a
       full-screen window hides the panel and leaves the strip (below).
-- [ ] Two screens: docked on the secondary one, and on the edge where the two
-      meet; the docked screen switched off and on; a change of its resolution.
+- [x] Two screens: docked on the secondary one, and on the edge where the two
+      meet; the docked screen switched off and on; a change of its resolution
+      (below).
+- [x] The real-window test minimises the window, and it is back in its corner
+      with the work area ending at it. Falsified by not restoring it.
 - [x] `docs/glance.md`, the example (`-dock`, `-gap`) and the README say what it
       does.
 
 ## Risks & Assumptions
 
-- **One screen so far.** The second screen and a screen that goes are built from
-  the documentation and tested only as geometry.
+- **The second screen was the VM's other output**, switched on and off by Windows'
+  own display configuration, not a monitor with a cable.
 - **`ABM_ACTIVATE` and `ABM_WINDOWPOSCHANGED` are not sent.** The shell uses them
   to order AppBars that hide themselves, which this one does not.
 - **`ABN_FULLSCREENAPP` is not answered.** It is about staying on top, and the
@@ -119,6 +122,28 @@ hayami panel, with three drawers put back at its start. Device pixels.
 | Right, no drawer, gap 8 | 3441,12 399x515 | 0,0-3441,2088 |
 | Right, a full-screen window in front | hidden | 0,0-3190,2088 |
 | Killed | gone | 0,0-3840,2088 |
+
+With a second screen of 1920 by 1080 at 175 % to the right of it. A window
+maximized on each screen ended at the panel on the docked one, and was whole on
+the other.
+
+| Docked on | Panel | Work area of its screen |
+|---|---|---|
+| Second, right | 4980,0 780x996 | 3840,0-4980,996 |
+| Second, left (where the two meet) | 3840,0 780x996 | 4620,0-5760,996 |
+| Second, top | 3840,0 1920x618 | 3840,618-5760,996 |
+| Second, bottom | 3840,378 1920x618 | 3840,0-5760,378 |
+| Second, left, no drawer, gap 8 | 3840,14 467x618 | 4307,0-5760,996 |
+| Main, right (where the two meet) | 3190,0 650x2088 | 0,0-3190,2088 |
+| Second, right; that screen gone | 3190,0 650x2088, on the main one | 0,0-3190,2088 |
+| the screen back | 4980,0 780x996 | 3840,0-4980,996 |
+| the screen back at 2560 by 1440 | 5620,0 780x1356 | 3840,0-5620,1356 |
+| Second one left of the main, left | -1920,0 780x996 | -1140,0-0,996 |
+| Second one left of the main, right | -780,0 780x996 | -1920,0--780,996 |
+
+**Windows 11 minimises the windows of a screen that goes away.** The first build
+measured the minimised window, and held a strip of 237 pixels on the main screen
+with no panel in it until the screen came back. It is restored first now (R10).
 
 **Windows announces a new taskbar when the old one has only changed its scale.**
 The shell then still has the AppBar and refuses to register it again. The first

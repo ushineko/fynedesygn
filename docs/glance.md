@@ -1419,7 +1419,8 @@ what is in it.
   it, the window stays in its corner, and the panel is given the strip's
   length, so do not call `SetStrip` as well; `Docking.OnStrip` is told when it
   changes. `Window.ScreenName` names the screen a window is on. Keep the name,
-  and a screen that has been away is docked on again when it returns.
+  and a screen that has been away is docked on again when it returns. A docked
+  window does not stay minimised.
 - **The compositor scripts need another target on Plasma.** A docked window has no
   caption and KWin gives it the name of the program's file as its class:
   `kwin.Target{Class: name, Untitled: true}`. The scripts that hold an edge or

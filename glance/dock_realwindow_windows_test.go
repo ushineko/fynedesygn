@@ -10,7 +10,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var rwRegisterWindowMessage = rwUser32.NewProc("RegisterWindowMessageW")
+var (
+	rwRegisterWindowMessage = rwUser32.NewProc("RegisterWindowMessageW")
+	rwShowWindowAsync       = rwUser32.NewProc("ShowWindowAsync")
+)
 
 const (
 	rwNoSize     = 0x0001
@@ -18,6 +21,12 @@ const (
 	rwNoZOrder   = 0x0004
 	rwNoActivate = 0x0010
 	rwClose      = 0x0010
+
+	rwDisplayChange = 0x007E
+
+	rwHide           = 0
+	rwShowNoActivate = 4
+	rwMinimize       = 6
 )
 
 /*
@@ -78,6 +87,20 @@ func TestADockedGlanceWindowHoldsItsStripOnWindows(t *testing.T) {
 			_, _, _ = rwSetWindowPos.Call(hwnd, 0, 0, 0, uintptr(r.R-r.L+90), uintptr(r.B-r.T+60),
 				rwNoMove|rwNoZOrder|rwNoActivate)
 			inStrip("resized")
+
+			// Windows minimises the windows of a screen that goes away.
+			_, _, _ = rwShowWindowAsync.Call(hwnd, rwMinimize)
+			time.Sleep(time.Second)
+			inStrip("minimised")
+
+			// The screens change while a full-screen window has this one hidden.
+			_, _, _ = rwShowWindowAsync.Call(hwnd, rwHide)
+			held := workArea(0)
+			_, _, _ = rwPostMessage.Call(hwnd, rwDisplayChange, 0, 0)
+			time.Sleep(time.Second)
+			require.Equal(t, held, workArea(0), "hidden, the window keeps its strip")
+			_, _, _ = rwShowWindowAsync.Call(hwnd, rwShowNoActivate)
+			inStrip("shown again")
 
 			// What Windows sends when its taskbar starts again, or has only
 			// changed its scale and still knows the window.

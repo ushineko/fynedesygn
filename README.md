@@ -2,7 +2,7 @@
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/ushineko/fynedesygn.svg)](https://pkg.go.dev/github.com/ushineko/fynedesygn)
 
-**Version**: 0.1.128
+**Version**: 0.1.129
 
 A design system and wrapper library for building desktop user interfaces with
 [Fyne](https://fyne.io) in Go. It is the maintained home of the Fyne design
@@ -281,13 +281,14 @@ MIT. See [LICENSE](LICENSE).
 
 ## Changelog
 
-### Unreleased
+### 0.1.129 (2026-12-03)
 
-- **Added**: a glance window docks to an edge of the screen on Windows (spec
-  091, [#270](https://github.com/ushineko/fynedesygn/issues/270)).
+- **Added**: a glance window docks to an edge of the screen on Windows
+  (spec 091, [#270](https://github.com/ushineko/fynedesygn/issues/270)).
   `Window.Dock` takes the edge, a gap and a screen: maximized windows fit
   beside the window and make room as it grows, its drawers fill the edge, and
-  nothing moves it out of its corner. `CanDock` says whether this system docks,
+  nothing moves it out of its corner. It goes to the primary screen while its
+  own is away, and returns with it. `CanDock` says whether this system docks,
   and `Window.ScreenName` names the screen a window is on.
   `examples/glance-monitor` takes `-dock` and `-gap`. Elsewhere `Dock` reports
   false, and a window that is not docked is unchanged. For hayami's docked

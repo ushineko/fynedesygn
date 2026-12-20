@@ -315,21 +315,21 @@ type barRenderer struct {
 	bar   *bar
 	track *canvas.Rectangle
 	value *canvas.Rectangle
-	size  fyne.Size
 }
 
 func (r *barRenderer) Layout(size fyne.Size) {
-	r.size = size
 	r.track.Resize(size)
 	r.value.Resize(fyne.NewSize(size.Width*float32(r.bar.fraction), size.Height))
 }
 
 func (r *barRenderer) MinSize() fyne.Size { return r.bar.MinSize() }
 
+// Refresh lays the bar out at its own size: a renderer Fyne makes again is
+// never laid out at the size the bar already has (#272).
 func (r *barRenderer) Refresh() {
 	r.track.FillColor = r.bar.colour(theme.ColorNameDisabledButton)
 	r.value.FillColor = r.bar.colour(r.bar.fill)
-	r.Layout(r.size)
+	r.Layout(r.bar.Size())
 	r.track.Refresh()
 	r.value.Refresh()
 }

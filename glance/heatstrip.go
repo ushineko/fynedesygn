@@ -217,11 +217,9 @@ type heatRenderer struct {
 	cells *heatCells
 	rects []*canvas.Rectangle
 	words []*canvas.Text
-	size  fyne.Size
 }
 
 func (r *heatRenderer) Layout(size fyne.Size) {
-	r.size = size
 	n := len(r.rects)
 	if n == 0 {
 		return
@@ -285,7 +283,9 @@ func (r *heatRenderer) Refresh() {
 		}
 		t.Refresh()
 	}
-	r.Layout(r.size)
+	// The cells' own size: a renderer Fyne makes again is never laid out at
+	// the size they already have (#272).
+	r.Layout(r.cells.Size())
 }
 
 func (r *heatRenderer) Objects() []fyne.CanvasObject {

@@ -503,18 +503,16 @@ type sparklineRenderer struct {
 	pool    []*canvas.Line
 	objects []fyne.CanvasObject
 	used    int
-
-	size fyne.Size
 }
 
-func (r *sparklineRenderer) Layout(size fyne.Size) {
-	r.size = size
-	r.rebuild()
-}
+func (r *sparklineRenderer) Layout(size fyne.Size) { r.rebuild(size) }
 
 func (r *sparklineRenderer) MinSize() fyne.Size { return r.plot.MinSize() }
 
-func (r *sparklineRenderer) Refresh() { r.rebuild() }
+// Refresh draws at the plot's own size, not one kept from Layout: a renderer
+// Fyne makes again for a plot it had dropped is never laid out at the size
+// the plot already has (#272).
+func (r *sparklineRenderer) Refresh() { r.rebuild(r.plot.Size()) }
 
 // Objects is the segments in use, which is a prefix of the pool. The ones past
 // it are kept for the next refresh and must not be drawn: they hold the
@@ -542,7 +540,7 @@ func (r *sparklineRenderer) segment(colour color.Color, width float32) *canvas.L
 	return l
 }
 
-// rebuild draws every trace into the current size. Under ScaleEach each trace
+// rebuild draws every trace into size. Under ScaleEach each trace
 // is scaled to its own bounds, and under ScaleShared all of them to one; see
 // the type's comment for why the default is not shared.
 //
@@ -550,9 +548,9 @@ func (r *sparklineRenderer) segment(colour color.Color, width float32) *canvas.L
 // drifting trace is drawn a fraction of a step to the right of its place, with
 // the sample that left it in front, and the segments past either edge are cut
 // at it (spec 070).
-func (r *sparklineRenderer) rebuild() {
+func (r *sparklineRenderer) rebuild(size fyne.Size) {
 	r.used = 0
-	w, h := r.size.Width, r.size.Height
+	w, h := size.Width, size.Height
 	if w <= 0 || h <= 0 {
 		return
 	}

@@ -281,6 +281,17 @@ MIT. See [LICENSE](LICENSE).
 
 ## Changelog
 
+### Unreleased
+
+- **Fixed**: a sparkline, a meter's bar or a heat strip's cells shown again
+  after a while hidden draw at their size, not at none
+  ([#272](https://github.com/ushineko/fynedesygn/issues/272)). Fyne drops the
+  renderer of a widget not drawn for a minute and makes a new one when the
+  widget is shown, without laying it out again at the size it already had. The
+  renderers kept a copy of their size from `Layout`, so the new one drew at
+  zero: in hayami, a drawer's plot stayed blank until the program restarted.
+  They now refresh at the widget's own size.
+
 ### 0.1.129 (2026-12-03)
 
 - **Added**: a glance window docks to an edge of the screen on Windows
